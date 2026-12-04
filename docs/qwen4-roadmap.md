@@ -358,3 +358,28 @@ cmake --build build-qwen4 --target qwen4_cuda_index_smoke
 ./build-qwen4/qwen4_cuda_index_smoke
 ```
 CPU CI does not certify CUDA compilation or execution.
+
+## Native RoPE and index preparation (P6)
+
+Adds partial half-split rotary embedding at explicit native positions through
+1048575, with caller-supplied theta and double precision phase calculation.
+No automatic YaRN or context scaling. Candidate upstream index preparation
+uses RMS normalization with configurable weight offset, completed-block mean
+pooling of BF16 raw keys, BF16 round-to-nearest-even at the pooled mean and
+final key, and RoPE at the block start. Query preparation takes one head at
+a time. Raw-key history and completed-block commit remain caller-managed.
+
+CPU analytic tests cover position zero and maximum position, BF16 tie rounding,
+pooling, normalization and invalid block alignment. Optional GPU smoke covers
+128/256-wide buffers with 64 rotary dimensions at endpoint positions.
+These are candidate conventions, not verified Qwen4 tensor layouts or native
+frequency configuration. Theta 1e7 is a test parameter, not an asserted
+checkpoint value. Actual checkpoint parity, cache writes, sequence history,
+projection integration, CUDA validation and optimized prefill remain open.
+
+```bash
+cmake -B build-qwen4 -G Ninja -DQE_BUILD_QWEN4_DEV=ON -DCMAKE_CUDA_ARCHITECTURES=86
+cmake --build build-qwen4 --target qwen4_cuda_rope_smoke
+./build-qwen4/qwen4_cuda_rope_smoke
+```
+CPU CI does not certify CUDA execution.

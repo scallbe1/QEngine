@@ -1,0 +1,56 @@
+# Native Qwen4 development roadmap
+
+## Goal and current status
+
+Support [Qwen/Qwen4-35B-A3B](https://huggingface.co/Qwen/Qwen4-35B-A3B) on four 24 GiB RTX 3090 GPUs (SM86), EPYC 7443, 256 GB host RAM, Linux. Preserve the original checkpoint weight values, including the n-gram table and MTP head; no automatic conversion to INT4/INT8. KV precision is a separate explicit option. Text inference first; vision is a later milestone, not silently advertised as supported.
+
+Status: foundation only; no Qwen4 inference yet. The upstream backend is not shape-compatible. Do not point the original checkpoint at the existing Flash-Next converter.
+
+## Architecture audit (2026-12-04)
+
+Source: official model card above and upstream `src/flash/flash.h`, `flash.cu`, `tools/convert_flash_next.py`, `server/model_profile.py` at commit 380e3c7afd2daf1f64b29f6cb60c46be6d7af55b. Confirm exact tensor layouts, dtypes, RoPE parameters, and special tokens against the actual downloaded checkpoint and reference code before implementing them.
+
+| Dimension | Upstream Flash-Next | Qwen4-35B-A3B |
+|---|---:|---:|
+| Hidden | 2560 | 2048 |
+| Layers | 48 | 40 |
+| Routed experts | 512 | 256 |
+| Routed top-k | 10 | 8 |
+| Expert intermediate | 640 | 512 |
+| DeltaNet QK / V heads | 16 / 48 | 16 / 32 |
+| Sparse attention Q / KV heads | 24 / 2 | 16 / 2 |
+| Residual branches | 4 | 4 |
+| Residual bottleneck | 320 | 256 |
+| Native context | 262144 | 1048576 |
+
+Existing dispatch recognizes experimental qwen4_exp (the upstream Flash-Next model); the released qwen4_moe family is different and must not fall through to the default 27B backend. Existing expert layout and splits assume 512 experts and groups of 128 intermediate rows. Existing loader and converter use packed expert weights and quantize some BF16 dense matrices at load. Existing native context gate enables YaRN beyond 262144 and requires RAM KV. These assumptions need explicit architecture-specific implementations. Qwen4's reference tokenizer distinguishes control tokens from ordinary tokens at ID level; use reference token sequences, not merely matching rendered text.
+
+## Work sequence
+
+- P0: fail-closed dispatch and CPU regression tests; inspect pinned original checkpoint config, tensor headers, tokenizer and reference implementation.
+- P1: architecture-specific traits and shape checks; parameterize or specialize kernels without regressing Flash-Next. Inventory all hardcoded shapes and layer schedules, including MTP.
+- P2: original Safetensors loader, dtype and shape assertions, byte-preserving layouts, BF16 MoE and dense prefill/decode paths. Verify no implicit weight quantization.
+- P3: reference tokenizer and chat protocol parity, special tokens, tool calls, reasoning levels; defer unsupported API modes explicitly.
+- P4: original n-gram table in host RAM; verify hashes and lookup correctness, investigate page/pinned storage.
+- P5: single-stream four-GPU pipeline with per-device memory budgets, BF16 logits/activation comparisons at short contexts. Start with MTP disabled.
+- P6: native 1,048,576 context (no YaRN unless official config requires it); configurable KV formats, separate indexer and recurrent state accounting, prompt + output capacity checks. Validate long-context quality and memory.
+- P7: native MTP with exact target verification; validate speculative and non-speculative token parity.
+- P8: benchmark and optimize on Ampere, document measured throughput, memory and quality; add optional vision after text acceptance.
+
+## Acceptance gates
+
+1. Pin checkpoint revision; record tensor dtypes/shapes and bytes by component. Weight representations must preserve source values. BF16 accumulation policy documented; numerical tolerance defined separately from storage precision.
+2. CPU tests cover profile, shapes, header checks, memory planner and tokenizer. CUDA tests compare layer outputs and logits against a reference implementation with fixed inputs; record error statistics and greedy agreement, not an assumed bitwise match.
+3. GPU tests progress through 4K, 32K, 128K, 262K, 524K, then 1048576 total prompt plus generated tokens. Include long-distance retrieval, chunking, non-finite checks, cache reuse, generation near the limit, and explicit over-limit rejection. Do not advertise 1M until it passes on the target hardware.
+4. Report per-GPU peak allocation, host RSS/pinned memory, prefill and decode rates, precision options and reference quality. GPU fit is not guaranteed until measured. Full BF16 KV and FP8 KV must be reported separately.
+5. Preserve upstream model behavior and attribution; maintain README and test commands. Keep changes in focused PRs. Do not merge untested CUDA execution changes.
+
+## Memory planning
+
+The model card lists approximately 35B base + 20B n-gram + 2B MTP parameters, or approximately 114 GB decimal at two bytes per parameter before accounting for vision, exact tensor counts, padding and runtime overhead. Roughly 74 GB decimal of non-ngram language and MTP weights and 40 GB of n-gram weights. Actual tensor inventory determines the budget. Ten sparse-attention layers with two KV heads and head width 256 imply 20 GiB raw BF16 K/V at 1048576 tokens (10 GiB with one byte per element), excluding indexer, scales, MTP, state and buffers. Aggregate VRAM alone does not establish fit: each GPU must meet its own budget. Prefer an explicit one-sequence memory plan, benchmark host KV if needed, and never silently quantize weights or truncate context.
+
+## CPU regression command
+
+`python tests/test_qwen4_profile.py`
+
+This test does not demonstrate working Qwen4 inference.

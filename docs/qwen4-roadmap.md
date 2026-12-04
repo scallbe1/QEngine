@@ -54,3 +54,13 @@ The model card lists approximately 35B base + 20B n-gram + 2B MTP parameters, or
 `python tests/test_qwen4_profile.py`
 
 This test does not demonstrate working Qwen4 inference.
+
+## Checkpoint inventory (P0/P1)
+
+Run the read-only inspector against the original local checkpoint, not a converted model:
+
+```bash
+python tools/inspect_qwen4_checkpoint.py /path/to/Qwen4-35B-A3B --output qwen4-inventory.json
+```
+
+No CUDA, torch, or model loading required. It reads config and Safetensors headers, verifies shard membership and tensor byte ranges, and writes tensor names, shapes, dtypes, and byte totals. The architecture checks use model-card values; missing config keys and provisional name-based component categories require review. It does not verify tensor payload hashes or prove weight fidelity. A nonzero result indicates an architecture mismatch, quantization metadata, or invalid input. The report must be reviewed before finalizing the native architecture traits and per-card allocation.

@@ -39,7 +39,6 @@ int main(int argc,char** argv){
         Backend backend;
         auto mp=llama_model_default_params();
         mp.n_gpu_layers=gpu_layers;
-        mp.use_mmap=true;
         std::unique_ptr<llama_model,decltype(&llama_model_free)> model(llama_model_load_from_file(argv[1],mp),&llama_model_free);
         if(!model)throw std::runtime_error("reference model load failed");
         const auto* vocab=llama_model_get_vocab(model.get());

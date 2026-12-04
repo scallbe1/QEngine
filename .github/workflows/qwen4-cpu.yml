@@ -30,3 +30,4 @@ jobs:
       - run: g++ -std=c++17 -Wall -Wextra -Werror tests/qwen4_rope_index_unit.cpp -o /tmp/qwen4_rope_index_unit && /tmp/qwen4_rope_index_unit
       - run: g++ -std=c++17 -Wall -Wextra -Werror tests/qwen4_kv_cache_unit.cpp src/qwen4/kv_cache.cpp -o /tmp/qwen4_kv_cache_unit && /tmp/qwen4_kv_cache_unit
       - run: g++ -std=c++17 -Wall -Wextra -Werror tests/qwen4_sparse_forward_unit.cpp -o /tmp/qwen4_sparse_forward_unit && /tmp/qwen4_sparse_forward_unit
+      - run: g++ -std=c++17 -Wall -Wextra -Werror tests/qwen4_hc_unit.cpp -o /tmp/qwen4_hc_unit && /tmp/qwen4_hc_unit

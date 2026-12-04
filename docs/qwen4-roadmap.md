@@ -436,3 +436,25 @@ cmake -B build-qwen4 -G Ninja -DQE_BUILD_QWEN4_DEV=ON -DCMAKE_CUDA_ARCHITECTURES
 cmake --build build-qwen4 --target qwen4_cuda_sparse_forward_smoke
 ./build-qwen4/qwen4_cuda_sparse_forward_smoke
 ```
+
+## Hyper-connection read and write (P2/P5)
+
+Experimental single-token primitives implement candidate upstream
+Flash-Next hyper-connections: independent branch RMS normalization,
+native BF16 low-rank down/up projections, SiLU bottleneck, sigmoid read
+gates and mean branch mixing, and residual injection via twice-sigmoid
+branch coefficients. FP32 residual state; explicit BF16 activation rounding
+at normalized, latent and mixed boundaries. The logical matrices omit
+upstream kernel padding and quantization. No allocation or synchronization.
+
+CPU analytic regression and optional CUDA smoke compare read/write over
+three successive updates, including candidate 4 branches, hidden 2048,
+rank 256. Actual checkpoint layout, norm offsets, rounding and final
+residual reduction must be confirmed against official reference. No
+complete transformer block, model binding or CUDA validation yet.
+
+```bash
+cmake -B build-qwen4 -G Ninja -DQE_BUILD_QWEN4_DEV=ON -DCMAKE_CUDA_ARCHITECTURES=86
+cmake --build build-qwen4 --target qwen4_cuda_hc_smoke
+./build-qwen4/qwen4_cuda_hc_smoke
+```

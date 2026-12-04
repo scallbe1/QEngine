@@ -621,3 +621,7 @@ Real BF16 GGUF activation comparison: embedding exact, initial HC relative L2 0.
 ## SeanGPT runtime evidence after PR34
 
 Native CUDA build and 912-tensor BF16 checkpoint load succeeded. Eight-token comparison changed from 0/8 to 8/8 top-1 agreement; mean KL 4.50271 to 0.0415242. Positions 0 and 1 have KL near 1e-5, but position 2 reaches 0.164126. Extend tracing to the selected prompt position and Engram activations; do not assume full probability parity or long-context correctness. MTP remains pending.
+
+## Position-2 MoE parity investigation
+
+Position-2 selected-token tracing verifies exact Engram embedding and close recurrent/sparse operations until layer 3 FFN: HC input relative L2 0.00276285, FFN output 0.2349053. Add offline native-weight router/selected-expert reconstruction to distinguish a top-k boundary change from expert arithmetic. Test BF16 activation-rounding as a diagnostic policy only; preserve production arithmetic until evidence supports a change.

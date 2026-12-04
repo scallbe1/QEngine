@@ -102,3 +102,49 @@ cmake --build build-qwen4 --target qwen4_cuda_transfer_smoke
 ```
 
 The GPU test copies eight bytes to and from each visible GPU and checks exact equality. It is not a throughput benchmark, and neither it nor the library loads the full model yet.
+
+## Four-GPU placement planning (P2/P5)
+
+`tools/plan_qwen4_pipeline.py` consumes the checkpoint inspection JSON and
+enumerates contiguous partitions of all 40 trunk layers across one to four
+devices. It minimizes the maximum fraction of each GPU budget used, including
+fixed tensors, raw trunk KV payload and caller-defined runtime reserves. It
+accounts for every tensor exactly once and refuses missing layers, ambiguous
+rules or unassigned names. No actual GPU allocations are made.
+
+Create a placement rules JSON using **actual checkpoint names**. Example
+schema only (these are illustrative prefixes, not confirmed Qwen4 names):
+
+```json
+{
+  "layer_prefix": "model.layers.",
+  "rules": [
+    {"prefix": "model.embed.", "target": "first"},
+    {"prefix": "model.head.", "target": "last"},
+    {"prefix": "model.engram.", "target": "host"},
+    {"prefix": "visual.", "target": "deferred"}
+  ]
+}
+```
+
+Allowed targets: `first`, `last`, `gpu:N` (zero-based device position),
+`host`, `deferred`. A rule may override the layer prefix for an explicitly
+identified Engram table. Rules must not overlap and must match at least one
+tensor. Unknown names, including MTP tensors, must be assigned deliberately.
+Deferral is explicit and reported; it is not a working full model.
+
+```bash
+python tools/plan_qwen4_pipeline.py qwen4-inventory.json \
+  --rules qwen4-placement-rules.json --output qwen4-placement.json \
+  --gpu-gib 24,24,24,24 --reserve-gib 2,2,2,2 \
+  --host-weight-gib 200 --context 1048576 --kv-bytes 2
+```
+
+Use a second output path with `--kv-bytes 1` to compare raw one-byte KV.
+This is not an implemented KV format or a complete memory budget: scales,
+indexer, recurrent state, MTP KV, scratch and allocation overhead need measured
+reserves. The default 2 GiB reserve per card is illustrative only. Host budget
+covers assigned tensor payloads, not the OS or runtime. GPU position is not
+a CUDA ordinal mapping. No automatic expert offload, no quantization, no
+context truncation. Real checkpoint inventory and explicit name mapping are
+still required before binding the plan to native GPU arenas.

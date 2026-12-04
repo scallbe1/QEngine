@@ -21,17 +21,18 @@ int integer(const std::string& s,int lo,int hi){
 }
 struct Trace {
     const char* directory=nullptr;
-    bool active=true;
+    bool active=false;
     std::map<std::string,int> occurrences;
     std::string error;
 };
 bool trace_eval(ggml_tensor* tensor,bool ask,void* opaque){
     auto& t=*static_cast<Trace*>(opaque);
-    if(!t.directory||!t.active)return !ask;
+    if(!t.directory)return !ask;
     const std::string name=tensor->name;
     const bool selected=qwen4::reference_trace_name(name);
     if(!selected||tensor->type!=GGML_TYPE_F32||!ggml_is_contiguous(tensor))return ask?false:true;
     if(ask)return true;
+    if(!t.active)return true;
     try{
         std::vector<float> host(static_cast<size_t>(ggml_nelements(tensor)));
         ggml_backend_tensor_get(tensor,host.data(),0,host.size()*sizeof(float));
@@ -70,6 +71,9 @@ int main(int argc,char** argv){
         if(count!=248320)throw std::runtime_error("reference vocabulary mismatch");
         Trace trace;
         trace.directory=qwen4::trace_directory();
+        const int trace_position=trace.directory?qwen4::parse_trace_position(std::getenv("QWEN4_TRACE_POSITION")):0;
+        if(trace.directory&&static_cast<size_t>(trace_position)>=tokens.size())
+            throw std::invalid_argument("trace position outside supplied tokens");
         auto cp=llama_context_default_params();
         if(trace.directory){cp.cb_eval=trace_eval;cp.cb_eval_user_data=&trace;}
         cp.n_ctx=context;cp.n_batch=1;cp.n_ubatch=1;cp.n_seq_max=1;
@@ -78,6 +82,7 @@ int main(int argc,char** argv){
         std::unique_ptr<llama_context,decltype(&llama_free)> ctx(llama_init_from_model(model.get(),cp),&llama_free);
         if(!ctx)throw std::runtime_error("reference context initialization failed");
         for(size_t i=0;i<tokens.size();++i){
+            trace.active=i==static_cast<size_t>(trace_position);
             auto batch=llama_batch_get_one(&tokens[i],1);
             const auto status=llama_decode(ctx.get(),batch);
             if(!trace.error.empty())throw std::runtime_error(trace.error);

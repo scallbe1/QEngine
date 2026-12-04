@@ -27,10 +27,10 @@ __global__ void norm_kernel(HcShape s,const float* r,const uint16_t* w,float* n)
     for(int j=t;j<s.hidden;j+=threads)
         n[base+j]=rounded(r[base+j]*scale*(s.norm_offset+widen(w[base+j])));
 }
-__global__ void mid_kernel(HcShape s,const float* down,float* latent,float* injection){
+__global__ void mid_kernel(HcShape s,const float* down,float* latent,float* injection,bool inject){
     const int i=blockIdx.x*blockDim.x+threadIdx.x;
     if(i<s.rank){const float x=down[i]/s.branches;latent[i]=rounded(x*sigmoid(x));}
-    if(i<s.branches)injection[i]=2.f*sigmoid(down[s.rank+i]/s.branches);
+    if(inject&&i<s.branches)injection[i]=2.f*sigmoid(down[s.rank+i]/s.branches);
 }
 __global__ void mix_kernel(HcShape s,const float* normalized,const float* gates,float* mixed){
     const int j=blockIdx.x*blockDim.x+threadIdx.x;
@@ -53,12 +53,12 @@ void check(const char* op){
 }
 }
 void hc_read(HcShape s,HcWeights w,HcScratch t,const float* residual,
-             float* mixed,float* injection,cudaStream_t stream){
-    validate_hc(s,w,t,residual,mixed,injection);
+             float* mixed,float* injection,cudaStream_t stream,bool inject){
+    validate_hc(s,w,t,residual,mixed,injection,inject);
     norm_kernel<<<s.branches,threads,0,stream>>>(s,residual,w.norm,t.normalized);check("HC norm");
-    delta_projection(w.down,t.normalized,t.down,s.rank+s.branches,s.width(),stream);
+    delta_projection(w.down,t.normalized,t.down,s.rank+(inject?s.branches:0),s.width(),stream);
     const int count=s.rank>s.branches?s.rank:s.branches;
-    mid_kernel<<<(count+threads-1)/threads,threads,0,stream>>>(s,t.down,t.latent,injection);check("HC mid");
+    mid_kernel<<<(count+threads-1)/threads,threads,0,stream>>>(s,t.down,t.latent,injection,inject);check("HC mid");
     delta_projection(w.up,t.latent,t.gates,s.width(),s.rank,stream);
     mix_kernel<<<(s.hidden+threads-1)/threads,threads,0,stream>>>(s,t.normalized,t.gates,mixed);check("HC mix");
 }

@@ -458,3 +458,30 @@ cmake -B build-qwen4 -G Ninja -DQE_BUILD_QWEN4_DEV=ON -DCMAKE_CUDA_ARCHITECTURES
 cmake --build build-qwen4 --target qwen4_cuda_hc_smoke
 ./build-qwen4/qwen4_cuda_hc_smoke
 ```
+
+## Candidate transformer block composition (P2/P5)
+
+A single-token block now composes two independent hyper-connection reads
+and residual writes, either DeltaNet or sparse attention, and BF16 expert
+execution. Router logits are projected on the GPU and read back for host
+top-k and optional shared gating. The shared expert currently requires
+the same intermediate width as routed experts. This is not an assertion
+of official checkpoint layout or router semantics. All device buffers
+and weight bindings remain caller-owned; no implicit weight quantization.
+
+The block progress record enforces sequential positions and becomes
+poisoned before the first update, clearing only after a successful
+synchronized finite residual check. Any execution failure requires
+restoring ALL affected state or restarting the sequence. No transactional
+rollback or MTP integration is claimed. CPU tests cover exact phase ordering,
+position limits and injected failure. Optional GPU smoke runs a synthetic
+DeltaNet block with zero mixer and expert output; sparse wrapper and
+nontrivial official-reference full-block parity remain untested.
+
+```bash
+cmake -B build-qwen4 -G Ninja -DQE_BUILD_QWEN4_DEV=ON -DCMAKE_CUDA_ARCHITECTURES=86
+cmake --build build-qwen4 --target qwen4_cuda_block_smoke
+./build-qwen4/qwen4_cuda_block_smoke
+```
+Engram computational integration, actual checkpoint tensor bindings,
+embedding/head, cross-device orchestration and CUDA validation remain open.

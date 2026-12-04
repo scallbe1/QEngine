@@ -1,6 +1,6 @@
 # QEngine
 
-**Fork development:** this fork is working toward native Qwen4-35B-A3B inference on four RTX 3090s with original BF16 weights and native 1M context. Qwen4 inference is not yet implemented. See the [development roadmap and acceptance criteria](docs/qwen4-roadmap.md). The supported models and benchmarks below are inherited from upstream [bpx03/QEngine](https://github.com/bpx03/QEngine).
+**Fork development:** this fork is working toward native Qwen4-35B-A3B inference on four RTX 3090s with original BF16 weights and native 1M context. Experimental native-weight loading, memory budgeting, DeltaNet and sparse mixers, hyper-connections, MoE and candidate single-token block composition are under development. No actual Qwen4 checkpoint inference or CUDA numerical validation has been demonstrated. See the [development roadmap and acceptance criteria](docs/qwen4-roadmap.md). The supported models and benchmarks below are inherited from upstream [bpx03/QEngine](https://github.com/bpx03/QEngine).
 
 ![QEngine: fast local AI on RTX 3000, 4000 and 5000 series cards](docs/img/qengine.jpg)
 

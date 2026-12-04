@@ -10,9 +10,9 @@
 namespace qwen4 {
 struct BlockWeights {
     HcWeights mixer_hc,moe_hc;
-    const uint16_t* router; // [expert count,hidden]
+    NativeParam router; // [expert count,hidden]
     std::vector<ExpertWeights> experts; // host descriptors, GPU payloads
-    const uint16_t* shared_gate; // optional [1,hidden]
+    NativeParam shared_gate; // optional [1,hidden]
     ExpertWeights shared;
     int topk,intermediate; // shared and routed experts use same width here
     RoutingPolicy policy;

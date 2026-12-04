@@ -38,3 +38,4 @@ jobs:
       - run: g++ -std=c++17 -Wall -Wextra -Werror -pthread tests/qwen4_runtime_bindings_unit.cpp src/qwen4/runtime_bindings.cpp src/qwen4/native_weights.cpp src/safetensors.cpp -o /tmp/qwen4_runtime_bindings_unit && /tmp/qwen4_runtime_bindings_unit
       - run: g++ -std=c++17 -Wall -Wextra -Werror tests/qwen4_gguf_weights_unit.cpp src/qwen4/gguf_weights.cpp src/dsv4/gguf_reader.cpp -o /tmp/qwen4_gguf_weights_unit && /tmp/qwen4_gguf_weights_unit
       - run: g++ -std=c++17 -Wall -Wextra -Werror tests/qwen4_gguf_schema_unit.cpp src/qwen4/gguf_schema.cpp src/qwen4/gguf_weights.cpp src/dsv4/gguf_reader.cpp -o /tmp/qwen4_gguf_schema_unit && /tmp/qwen4_gguf_schema_unit
+      - run: g++ -std=c++17 -Wall -Wextra -Werror tests/qwen4_native_param_unit.cpp -o /tmp/qwen4_native_param_unit && /tmp/qwen4_native_param_unit

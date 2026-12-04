@@ -6,6 +6,7 @@ namespace qwen4 {
 struct HcShape {
     int hidden, branches, rank;
     float epsilon, norm_offset;
+    bool round_activations=true;
     int width() const {return hidden*branches;}
     void validate() const {
         if(hidden<=0||hidden>8192||branches<=0||branches>8||
@@ -16,7 +17,7 @@ struct HcShape {
 };
 // Candidate upstream Flash-Next layout; no padding, bias or quantized weights.
 struct HcWeights {
-    const uint16_t* norm; // [branches,hidden]
+    NativeParam norm; // [branches,hidden]
     const uint16_t* down; // [rank+branches,branches*hidden]
     const uint16_t* up;   // [branches*hidden,rank]
 };
@@ -42,13 +43,15 @@ inline void hc_read_reference(HcShape s,HcWeights w,HcScratch t,const float* res
         const int start=b*s.hidden;
         index_norm_reference(residual+start,w.norm+start,t.normalized+start,
                              s.hidden,s.epsilon,s.norm_offset);
-        for(int j=0;j<s.hidden;++j){
+        if(s.round_activations)for(int j=0;j<s.hidden;++j){
             auto& x=t.normalized[start+j];x=bf16_to_float(bf16_round(x));
         }
     }
     delta_projection_reference(w.down,t.normalized,t.down,s.rank+(inject?s.branches:0),s.width());
-    for(int j=0;j<s.rank;++j)
-        t.latent[j]=bf16_to_float(bf16_round(silu(t.down[j]/s.branches)));
+    for(int j=0;j<s.rank;++j){
+        const float x=silu(t.down[j]/s.branches);
+        t.latent[j]=s.round_activations?bf16_to_float(bf16_round(x)):x;
+    }
     if(inject)for(int b=0;b<s.branches;++b)injection[b]=2.f*delta_sigmoid(t.down[s.rank+b]/s.branches);
     delta_projection_reference(w.up,t.latent,t.gates,s.width(),s.rank);
     for(int j=0;j<s.hidden;++j){
@@ -57,7 +60,8 @@ inline void hc_read_reference(HcShape s,HcWeights w,HcScratch t,const float* res
             const int i=b*s.hidden+j;
             sum+=delta_sigmoid(t.gates[i])*t.normalized[i];
         }
-        mixed[j]=bf16_to_float(bf16_round(sum/s.branches));
+        const float x=sum/s.branches;
+        mixed[j]=s.round_activations?bf16_to_float(bf16_round(x)):x;
     }
 }
 inline void hc_write_reference(HcShape s,float* residual,const float* injection,const float* output){

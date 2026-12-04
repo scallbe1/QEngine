@@ -6,7 +6,8 @@
 namespace qwen4 {
 // Candidate upstream-compatible separate matrices, not checkpoint bindings.
 struct SparseForwardWeights {
-    const uint16_t *q,*k,*v,*gate,*out,*iq,*ik,*qnorm,*knorm,*iqnorm,*iknorm;
+    const uint16_t *q,*k,*v,*gate,*out,*iq,*ik;
+    NativeParam qnorm,knorm,iqnorm,iknorm;
 };
 struct SparseForwardScratch {
     float *q,*k,*v,*gate,*qr,*kr,*iq,*ik,*iqr,*scores,*attention,*weighted,*probabilities;

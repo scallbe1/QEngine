@@ -14,7 +14,7 @@ __device__ float rounded(float x){
 __device__ float sigmoid(float x){
     const float e=expf(-fabsf(x));return x>=0.f?1.f/(1.f+e):e/(1.f+e);
 }
-__global__ void norm_kernel(HcShape s,const float* r,const uint16_t* w,float* n){
+__global__ void norm_kernel(HcShape s,const float* r,NativeParam w,float* n){
     const int base=blockIdx.x*s.hidden,t=threadIdx.x;
     float ss=0;
     for(int j=t;j<s.hidden;j+=threads){const float x=r[base+j];ss=fmaf(x,x,ss);}
@@ -24,12 +24,14 @@ __global__ void norm_kernel(HcShape s,const float* r,const uint16_t* w,float* n)
         if(t<stride)red[t]+=red[t+stride];__syncthreads();
     }
     const float scale=rsqrtf(red[0]/s.hidden+s.epsilon);
-    for(int j=t;j<s.hidden;j+=threads)
-        n[base+j]=rounded(r[base+j]*scale*(s.norm_offset+widen(w[base+j])));
+    for(int j=t;j<s.hidden;j+=threads){
+        const float x=r[base+j]*scale*(s.norm_offset+w[base+j]);
+        n[base+j]=s.round_activations?rounded(x):x;
+    }
 }
 __global__ void mid_kernel(HcShape s,const float* down,float* latent,float* injection,bool inject){
     const int i=blockIdx.x*blockDim.x+threadIdx.x;
-    if(i<s.rank){const float x=down[i]/s.branches;latent[i]=rounded(x*sigmoid(x));}
+    if(i<s.rank){const float x=down[i]/s.branches;const float y=x*sigmoid(x);latent[i]=s.round_activations?rounded(y):y;}
     if(inject&&i<s.branches)injection[i]=2.f*sigmoid(down[s.rank+i]/s.branches);
 }
 __global__ void mix_kernel(HcShape s,const float* normalized,const float* gates,float* mixed){
@@ -39,7 +41,7 @@ __global__ void mix_kernel(HcShape s,const float* normalized,const float* gates,
     for(int b=0;b<s.branches;++b){
         const int i=b*s.hidden+j;sum+=sigmoid(gates[i])*normalized[i];
     }
-    mixed[j]=rounded(sum/s.branches);
+    const float x=sum/s.branches;mixed[j]=s.round_activations?rounded(x):x;
 }
 __global__ void write_kernel(HcShape s,float* r,const float* inj,const float* out){
     const int j=blockIdx.x*blockDim.x+threadIdx.x;

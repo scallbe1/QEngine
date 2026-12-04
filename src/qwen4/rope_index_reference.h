@@ -1,5 +1,6 @@
 #pragma once
 #include "bf16_expert_reference.h"
+#include "native_param.h"
 #include <cmath>
 #include <cstring>
 
@@ -37,19 +38,19 @@ inline void rope_reference(RopeSpec s,const float* x,float* y) {
     for(int i=s.rotary;i<s.dim;++i)y[i]=x[i];
 }
 // Upstream candidate: RMS normalize with (offset + BF16 weight).
-inline void index_norm_reference(const float* x,const uint16_t* w,float* y,
+inline void index_norm_reference(const float* x,NativeParam w,float* y,
                                  int dim,float eps,float offset) {
     double ss=0;
     for(int i=0;i<dim;++i)ss+=static_cast<double>(x[i])*x[i];
     const double scale=1.0/std::sqrt(ss/dim+eps);
-    for(int i=0;i<dim;++i)y[i]=static_cast<float>(x[i]*scale*(offset+bf16_to_float(w[i])));
+    for(int i=0;i<dim;++i)y[i]=static_cast<float>(x[i]*scale*(offset+w[i]));
 }
 inline void validate_index_prep(RopeSpec s,float eps,float offset) {
     s.validate();
     if(!std::isfinite(eps)||eps<=0||!std::isfinite(offset))
         throw std::invalid_argument("invalid index normalization");
 }
-inline void index_query_reference(RopeSpec s,const float* x,const uint16_t* w,
+inline void index_query_reference(RopeSpec s,const float* x,NativeParam w,
                                   float* y,float eps,float offset) {
     validate_index_prep(s,eps,offset);
     if(!x||!w||!y||x==y)throw std::invalid_argument("invalid index query buffers");
@@ -59,10 +60,10 @@ inline void index_query_reference(RopeSpec s,const float* x,const uint16_t* w,
 }
 // Exactly one completed block; input already rounded to BF16.
 // Mean is rounded to BF16 before normalization, output rounded to BF16.
-inline void index_key_reference(RopeSpec s,const uint16_t* raw,const uint16_t* w,
+inline void index_key_reference(RopeSpec s,const uint16_t* raw,NativeParam w,
                                 uint16_t* y,int block_rows,float eps,float offset) {
     validate_index_prep(s,eps,offset);
-    if(!raw||!w||!y||raw==y||w==y||block_rows<=0||block_rows>256||
+    if(!raw||!w||!y||raw==y||w.bf16==y||block_rows<=0||block_rows>256||
        s.position%block_rows||s.position+block_rows>1048576)
         throw std::invalid_argument("invalid pooled index key arguments");
     std::vector<float> mean(s.dim),norm(s.dim),rot(s.dim);

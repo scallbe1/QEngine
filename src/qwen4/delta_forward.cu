@@ -7,7 +7,7 @@
 namespace qwen4 {
 namespace {
 constexpr int threads=256;
-__global__ void output_kernel(const float* rec,const float* z,const uint16_t* norm,
+__global__ void output_kernel(const float* rec,const float* z,NativeParam norm,
                               float* gated,int dim,float eps) {
     const size_t base=static_cast<size_t>(blockIdx.x)*dim;
     float ss=0.f;
@@ -25,7 +25,7 @@ __global__ void output_kernel(const float* rec,const float* z,const uint16_t* no
     for(int j=threadIdx.x;j<dim;j+=threads) {
         const float x=z[base+j], e=expf(-fabsf(x));
         const float gate=x>=0.f?1.f/(1.f+e):e/(1.f+e);
-        const float weight=__uint_as_float(static_cast<unsigned int>(norm[j])<<16);
+        const float weight=norm[j];
         gated[base+j]=rec[base+j]*scale*weight*gate;
     }
 }

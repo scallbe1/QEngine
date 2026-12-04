@@ -7,9 +7,6 @@
 namespace qwen4 {
 namespace {
 constexpr int threads=256;
-__device__ float widen(uint16_t x) {
-    return __uint_as_float(static_cast<unsigned int>(x)<<16);
-}
 __device__ float sigmoid(float x) {
     const float e=expf(-fabsf(x));
     return x>=0.f?1.f/(1.f+e):e/(1.f+e);
@@ -24,20 +21,20 @@ __device__ float sum(float x,float* shared) {
     }
     return shared[0];
 }
-__global__ void projection_kernel(const uint16_t* w,const float* x,float* y,int cols) {
+__global__ void projection_kernel(NativeParam w,const float* x,float* y,int cols) {
     const size_t base=static_cast<size_t>(blockIdx.x)*cols;
     float acc=0.f;
-    for(int j=threadIdx.x;j<cols;j+=threads) acc=fmaf(widen(w[base+j]),x[j],acc);
+    for(int j=threadIdx.x;j<cols;j+=threads) acc=fmaf(w[base+j],x[j],acc);
     __shared__ float tmp[threads];
     acc=sum(acc,tmp);
     if(threadIdx.x==0) y[blockIdx.x]=acc;
 }
-__global__ void conv_kernel(const uint16_t* w,const float* x,float* hist,float* y,int ch) {
+__global__ void conv_kernel(NativeParam w,const float* x,float* hist,float* y,int ch) {
     const int c=blockIdx.x*blockDim.x+threadIdx.x;
     if(c>=ch) return;
     float a=0.f;
-    for(int j=0;j<3;++j) a=fmaf(widen(w[4*c+j]),hist[j*ch+c],a);
-    a=fmaf(widen(w[4*c+3]),x[c],a);
+    for(int j=0;j<3;++j) a=fmaf(w[4*c+j],hist[j*ch+c],a);
+    a=fmaf(w[4*c+3],x[c],a);
     y[c]=a*sigmoid(a);
     hist[c]=hist[ch+c]; hist[ch+c]=hist[2*ch+c]; hist[2*ch+c]=x[c];
 }
@@ -71,12 +68,12 @@ void require(bool ok) {
     if(!ok) throw std::invalid_argument("invalid DeltaNet component arguments");
 }
 }
-void delta_projection(const uint16_t* w,const float* x,float* y,int rows,int cols,cudaStream_t stream) {
+void delta_projection(NativeParam w,const float* x,float* y,int rows,int cols,cudaStream_t stream) {
     require(w&&x&&y&&x!=y&&rows>0&&cols>0&&cols<=65536);
     projection_kernel<<<rows,threads,0,stream>>>(w,x,y,cols);
     check("DeltaNet projection");
 }
-void delta_conv(const uint16_t* w,const float* x,float* history,float* y,int channels,cudaStream_t stream) {
+void delta_conv(NativeParam w,const float* x,float* history,float* y,int channels,cudaStream_t stream) {
     require(w&&x&&history&&y&&x!=history&&x!=y&&history!=y&&channels>0&&channels<=65536);
     conv_kernel<<<(channels+threads-1)/threads,threads,0,stream>>>(w,x,history,y,channels);
     check("DeltaNet convolution");

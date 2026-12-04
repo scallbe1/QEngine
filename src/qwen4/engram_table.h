@@ -16,6 +16,8 @@ class EngramTable {
 public:
     EngramTable(const NativeWeights& weights, size_t width,
                 const std::vector<EngramShard>& shards);
+    // Contiguous mapped BF16 table, source mapping must outlive this view.
+    explicit EngramTable(const TensorInfo& tensor);
     size_t rows() const { return ends_.back(); }
     size_t width() const { return width_; }
     size_t payload_bytes() const { return payload_bytes_; }

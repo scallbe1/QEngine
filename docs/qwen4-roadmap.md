@@ -64,3 +64,17 @@ python tools/inspect_qwen4_checkpoint.py /path/to/Qwen4-35B-A3B --output qwen4-i
 ```
 
 No CUDA, torch, or model loading required. It reads config and Safetensors headers, verifies shard membership and tensor byte ranges, and writes tensor names, shapes, dtypes, and byte totals. The architecture checks use model-card values; missing config keys and provisional name-based component categories require review. It does not verify tensor payload hashes or prove weight fidelity. A nonzero result indicates an architecture mismatch, quantization metadata, or invalid input. The report must be reviewed before finalizing the native architecture traits and per-card allocation.
+
+## Architecture specialization (first C++ step)
+
+`src/flash/architecture_traits.h` defines compile-time text architecture dimensions for Flash-Next and Qwen4, derived from the official model card and upstream constants. The current Flash-Next backend aliases only its original traits, preserving all previous values. Qwen4 traits are not connected to execution. The remaining shape-dependent CUDA kernels, tensor layouts, tokenizer, n-gram hashing/shards, MTP layout, residual padding, and RoPE configuration must be implemented and validated separately. No speculative n-gram shard dimensions or token IDs are assumed.
+
+CPU C++ test:
+```bash
+g++ -std=c++17 -Wall -Wextra -Werror tests/qwen4_architecture_unit.cpp -o /tmp/qwen4_architecture_unit
+/tmp/qwen4_architecture_unit
+```
+
+## SeanGPT baseline (operator report, 2026-12-04)
+
+llama.cpp Qwen4-35B-A3B, UD-Q8_K_XL transformer weights, BF16 configured Engram embeddings, FP16 KV/MTP cache, native context configured 1048576, xhigh reasoning, batch 6144, microbatch 768, MTP microbatch 512, one draft token, no CPU expert offload configured. Peak decode 115.99 tokens/s and prefill 3588 tokens/s. These are initial peaks, not verified full-depth 1M throughput. Keep original BF16 weights as the primary target and compare controlled workloads with recorded memory use, context depth and build revisions.

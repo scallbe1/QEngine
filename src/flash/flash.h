@@ -26,6 +26,7 @@
 #include "../kernels/sample.cuh"
 #include "../safetensors.h"
 #include "graph_oom.h"
+#include "architecture_traits.h"
 
 namespace flash {
 // a thread that drives the workers (the API caller in run() / each(), the rank threads): the only ones that may take
@@ -41,15 +42,23 @@ struct QpUnion {
     int S = 0;                // its key splits
 };
 
-constexpr int H = 2560, HC = 4, RW = HC * H, LAYERS = 48, NE = 512, TOPK = 10, INTER = 640;
-constexpr int VOCAB = 248320, NQ = 24, NKV = 2, HD = 256, ROT = 64;
-constexpr int LNK = 16, LNV = 48, DK = 128, DV = 128;
+// Keep the current engine bound to its original compile-time architecture.
+// Qwen4 needs a separate execution specialization, not an alias switch.
+using ActiveArch = flash_arch::FlashNext;
+constexpr int H = ActiveArch::hidden, HC = ActiveArch::residual_branches;
+constexpr int RW = HC * H, LAYERS = ActiveArch::layers, NE = ActiveArch::experts;
+constexpr int TOPK = ActiveArch::routed_topk, INTER = ActiveArch::intermediate;
+constexpr int VOCAB = ActiveArch::vocab, NQ = ActiveArch::q_heads, NKV = ActiveArch::kv_heads;
+constexpr int HD = ActiveArch::head_dim, ROT = ActiveArch::rotary_dim;
+constexpr int LNK = ActiveArch::linear_k_heads, LNV = ActiveArch::linear_v_heads;
+constexpr int DK = ActiveArch::linear_k_dim, DV = ActiveArch::linear_v_dim;
 // row stride (floats) of the DeltaNet a / b projection rows [b: vl][a: vl][pad]: the GEMV writes its whole padded output
 // width (a multiple of 16), so the rows must be that wide. 2 vl is 32 / 48 on 3 / 2 cards (no pad) but 24 on 4 cards,
 // where a 24-float stride let row t's 8 pad outputs land on row t + 1's first 8 b values (race)
 __host__ __device__ constexpr int dn_ab_ld(int vl) { return (2 * vl + 15) / 16 * 16; }
-constexpr int LOWRANK = 320, HCD_ROWS = 336, HCU_K = 384;  // Wd + 4 inject rows (pad 16), Wu K padded to g128
-constexpr int IDX_NH = 4, IDX_HD = 128, IDX_BUDGET = 2048, IDX_R = 4, IDX_TOPB = IDX_BUDGET / IDX_R;
+constexpr int LOWRANK = ActiveArch::residual_rank, HCD_ROWS = 336, HCU_K = 384;  // Wd + 4 inject rows (pad 16), Wu K padded to g128
+constexpr int IDX_NH = ActiveArch::index_heads, IDX_HD = ActiveArch::index_dim;
+constexpr int IDX_BUDGET = ActiveArch::index_budget, IDX_R = 4, IDX_TOPB = IDX_BUDGET / IDX_R;
 // raw indexer keys by position mod IDX_TAIL: a verify forward writes up to MAXP rows past the accepted end, so with a
 // ring of 4 the keys of a rejected row (pos + 4) overwrote the accepted ones (pos) its block still needed (the block's
 // pooled key went wrong for good); 32 >= 4 + MAXP keeps every key a pooling reads
@@ -134,7 +143,7 @@ long long kv_ram_plan();
 // YaRN RoPE scaling (opt-in; model card: rope_type yarn, factor 4.0, original_max_position_embeddings 262144):
 // FLASH_YARN=<factor> (0 / 1: off), else the factor the caller set for a context above the native one (context /
 // 262,144; set_yarn_factor before the Workers are made). Contexts above 262,144 need FLASH_KV=ram.
-constexpr int NATIVE_CTX = 262144;
+constexpr int NATIVE_CTX = ActiveArch::native_context;
 void set_yarn_factor(double f);
 // host memory the engine will register after load (the archive + pinned-prefix budget, issue #3): its GPU mappings
 // cost FLASH_PIN_VRAM_MB_PER_GB (2.0, measured: 4 KB GPU pages, THP or not) per GB on every card, charged to the

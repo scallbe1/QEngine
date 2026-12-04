@@ -15,3 +15,4 @@ jobs:
           python-version: '3.12'
       - run: python tests/test_qwen4_profile.py
       - run: python tests/test_qwen4_checkpoint_audit.py
+      - run: g++ -std=c++17 -Wall -Wextra -Werror tests/qwen4_architecture_unit.cpp -o /tmp/qwen4_architecture_unit && /tmp/qwen4_architecture_unit

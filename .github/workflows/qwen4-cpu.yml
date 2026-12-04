@@ -42,3 +42,4 @@ jobs:
       - run: g++ -std=c++17 -Wall -Wextra -Werror tests/qwen4_gguf_stage_unit.cpp src/qwen4/gguf_stage_weights.cpp src/qwen4/gguf_schema.cpp src/qwen4/gguf_weights.cpp src/dsv4/gguf_reader.cpp -o /tmp/qwen4_gguf_stage_unit && /tmp/qwen4_gguf_stage_unit
       - run: g++ -std=c++17 -Wall -Wextra -Werror tests/qwen4_stage_memory_unit.cpp src/qwen4/gguf_schema.cpp src/qwen4/gguf_weights.cpp src/dsv4/gguf_reader.cpp -o /tmp/qwen4_stage_memory_unit && /tmp/qwen4_stage_memory_unit
       - run: g++ -std=c++17 -Wall -Wextra -Werror tests/qwen4_pipeline_execution_unit.cpp -o /tmp/qwen4_pipeline_execution_unit && /tmp/qwen4_pipeline_execution_unit
+      - run: python tests/test_qwen4_logits_parity.py

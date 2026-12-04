@@ -27,4 +27,16 @@ int main() {
     catch (const std::invalid_argument&) { threw=true; }
     assert(threw);
     DeltaShape{16,32,128,128}.validate();
+    // Distinct Q/K heads make incorrect broadcast ordering visible.
+    // The cyclic layout repeats the complete key-head axis.
+    const float q2[]={1,0,0,-1},k2[]={1,0,0,1};
+    const float v2[]={1,2,3,4},d2[]={1,1,1,1},b2[]={1,1,1,1};
+    float grouped_state[8]{},cyclic_state[8]{},grouped_out[4]{},cyclic_out[4]{};
+    DeltaShape grouped{2,4,2,1},cyclic{2,4,2,1,DeltaHeadLayout::cyclic};
+    delta_step_reference(grouped,q2,k2,v2,d2,b2,grouped_state,grouped_out);
+    delta_step_reference(cyclic,q2,k2,v2,d2,b2,cyclic_state,cyclic_out);
+    assert(grouped_out[0]==1&&grouped_out[1]==2&&grouped_out[2]==-3&&grouped_out[3]==-4);
+    assert(cyclic_out[0]==1&&cyclic_out[1]==-2&&cyclic_out[2]==3&&cyclic_out[3]==-4);
+    assert(cyclic_state[2]==0&&cyclic_state[3]==2&&cyclic_state[4]==3&&cyclic_state[5]==0);
+    for(int i=0;i<32;++i)assert((DeltaShape{16,32,128,128,DeltaHeadLayout::cyclic}.key_head(i)==i%16));
 }

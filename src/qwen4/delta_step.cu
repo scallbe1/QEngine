@@ -10,7 +10,7 @@ __global__ void step_kernel(DeltaShape shape, const float* q, const float* k,
     const int h = blockIdx.y;
     const int j = blockIdx.x * blockDim.x + threadIdx.x;
     if (j >= shape.value_dim) return;
-    const int kh = h / (shape.value_heads / shape.key_heads);
+    const int kh = shape.key_head(h);
     const float* qh = q + static_cast<size_t>(kh) * shape.key_dim;
     const float* kk = k + static_cast<size_t>(kh) * shape.key_dim;
     float* sh = state + static_cast<size_t>(h) * shape.key_dim * shape.value_dim;

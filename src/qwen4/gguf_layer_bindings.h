@@ -32,7 +32,7 @@ inline BlockWeights gguf_block_weights(const GgufStageWeights& w,int layer){
     b.topk=8;b.intermediate=512;b.policy=RoutingPolicy::normalized_topk;
     return b;
 }
-inline DeltaForwardShape gguf_delta_shape(){return {2048,{16,32,128,128}};}
+inline DeltaForwardShape gguf_delta_shape(){return {2048,{16,32,128,128,DeltaHeadLayout::cyclic}};}
 inline DeltaForwardWeights gguf_delta_weights(const GgufStageWeights& w,int layer){
     const auto p=gguf_layer_prefix(layer);
     return {w.bf16(p+"attn_qkv_gate.weight",0,size_t(8192)*2048),

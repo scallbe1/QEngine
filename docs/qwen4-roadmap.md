@@ -613,3 +613,7 @@ The model validates the native GGUF, queries actual free VRAM on selected device
 ## Independent numerical parity harness (PR30)
 
 See [SeanGPT bring-up and parity validation](qwen4-seangpt-validation.md). A separate llama.cpp C API reference captures full FP32 logits on identical token IDs; the Python comparator reports directional KL, RMSE, centered cosine and top-k agreement. CPU tests validate metrics and trace rejection. Actual reference C++ compilation, CUDA build, real logits parity and 1M execution remain unverified.
+
+## First-token DeltaNet head-order correction
+
+Real BF16 GGUF activation comparison: embedding exact, initial HC relative L2 0.000439, layer 0 DeltaNet output relative L2 0.799092. The candidate GGUF path now uses cyclic value-to-key head mapping (value head modulo key-head count), rather than original grouped repeat-interleave. Original grouped layout remains available for other callers. Synthetic CPU test distinguishes the two layouts. This is a targeted correction hypothesis for the reordered GGUF format; actual CUDA activation and logits parity must be measured before declaring it correct.

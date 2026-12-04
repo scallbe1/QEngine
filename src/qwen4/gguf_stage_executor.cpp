@@ -2,6 +2,7 @@
 #include "gguf_layer_bindings.h"
 #include "stage_memory.h"
 #include "cuda_backend.h"
+#include "activation_trace_cuda.h"
 #include <cuda_runtime.h>
 #include <limits>
 namespace qwen4 {
@@ -130,7 +131,10 @@ struct GgufStageExecutor::Impl {
         progress.poisoned=true;
         if(plan.first==0)embed_token(gguf_token_shape(),embedding,token,residual,nullptr);
         else check(cudaMemcpy(residual,input.data(),8192*sizeof(float),cudaMemcpyHostToDevice),"stage residual input");
+        const char* trace=position==0?trace_directory():nullptr;
+        if(trace&&plan.first==0)trace_device_activation(trace,"hc_init",0,residual,8192,nullptr);
         for(auto& layer:layers){
+            scratch.trace_layer=layer.id;
             BlockEngram engram{};
             const BlockEngram* hook=nullptr;
             if(layer.id==1){
@@ -148,6 +152,7 @@ struct GgufStageExecutor::Impl {
         const bool final=plan.last==40;
         if(final)token_logits(gguf_token_shape(),gguf_hc_shape(),output_hc,scratch.hc,residual,
                               scratch.mixed,head,0,248320,logits,nullptr);
+        if(trace&&final)trace_device_activation(trace,"result_norm",0,scratch.mixed,2048,nullptr);
         std::vector<float> out(final?248320:8192);
         check(cudaMemcpy(out.data(),final?logits:residual,out.size()*sizeof(float),cudaMemcpyDeviceToHost),"stage output");
         check(cudaDeviceSynchronize(),"stage completion");

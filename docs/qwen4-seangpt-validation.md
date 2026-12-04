@@ -91,3 +91,18 @@ multiple sequences. First resolve any CUDA build or numerical errors at
 short context, then test increasing context and sparse-index selection.
 MTP, batched prefill, tokenizer/API integration, long-context execution
 and performance tuning are separate remaining work.
+
+## First-token activation parity diagnostics
+
+If vocabulary logits differ substantially, compare intermediate activations
+before changing arithmetic. Set QWEN4_TRACE_DIR to a new existing directory
+for each run. Trace mode writes only first-token F32 tensors, with no
+overwrites. It synchronizes device buffers, so do not benchmark in trace
+mode. The llama.cpp evaluation callback records named contiguous F32 graph
+nodes; graph fusion may hide some nodes. Use one input token (248044) and
+identical context/cache settings. Compile the reference runner with the same
+include paths as above plus `-lggml-base` (and set the library directory to
+the installed llama.cpp build). The exact callback ABI must be confirmed on
+the installed revision; CI does not compile against the external llama.cpp.
+Compare with `python3 tools/compare_qwen4_activations.py REF_DIR QE_DIR`.
+The first relative L2 error above 1% is a diagnostic, not a parity gate.

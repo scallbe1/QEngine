@@ -1,5 +1,6 @@
 #include "transformer_block.h"
 #include "delta_components.h"
+#include "activation_trace_cuda.h"
 #include <cuda_runtime.h>
 #include <string>
 
@@ -48,20 +49,24 @@ void execute(HcShape s,const BlockWeights& w,BlockScratch t,BlockProgress& progr
     validate(s,w,t,residual);
     if(engram&&(!engram->table||engram->shape.hidden!=s.hidden||engram->shape.branches!=s.branches))
         throw std::invalid_argument("Engram block shape mismatch");
+    const char* trace=position==0&&t.trace_layer>=0?trace_directory():nullptr;
+    const auto suffix="-"+std::to_string(t.trace_layer);
     run_block_schedule(progress,position,
         [&](int phase){
             if(phase==0&&engram)engram_gather_apply(*engram->table,engram->ids,engram->shape,
                 engram->weights,engram->scratch,engram->embedding,residual,engram->history,stream);
             hc_read(s,phase?w.moe_hc:w.mixer_hc,t.hc,residual,t.mixed,t.injection,stream);
+            if(trace)trace_device_activation(trace,"hc_mixed"+suffix,phase,t.mixed,s.hidden,stream);
         },
-        mixer,
+        [&]{mixer();if(trace)trace_device_activation(trace,(t.trace_layer%4==3?"attn_output":"linear_attn_out")+suffix,0,t.output,s.hidden,stream);},
         [&]{hc_write(s,residual,t.injection,t.output,stream);},
-        [&]{moe_forward(s,w,t,stream);},
+        [&]{moe_forward(s,w,t,stream);if(trace)trace_device_activation(trace,"ffn_out"+suffix,0,t.output,s.hidden,stream);},
         [&]{
             std::vector<float> host(s.width());
             check(cudaMemcpyAsync(host.data(),residual,host.size()*sizeof(float),cudaMemcpyDeviceToHost,stream),"block residual readback");
             check(cudaStreamSynchronize(stream),"block sync");
             for(float x:host)if(!std::isfinite(x))throw std::runtime_error("nonfinite transformer residual");
+            if(trace)write_activation(trace,"l_last"+suffix,0,host.data(),host.size());
         });
 }
 }

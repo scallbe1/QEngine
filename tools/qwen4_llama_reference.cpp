@@ -1,6 +1,10 @@
 // Build against the user's installed llama.cpp C API; deliberately independent
 // of QEngine. CPU default avoids needing another simultaneous GPU allocation.
 #include "llama.h"
+#include "ggml.h"
+#include "ggml-backend.h"
+#include "../src/qwen4/activation_trace.h"
+#include <map>
 #include <cstdio>
 #include <iostream>
 #include <memory>
@@ -14,6 +18,28 @@ int integer(const std::string& s,int lo,int hi){
     size_t n=0;const long long v=std::stoll(s,&n);
     if(n!=s.size()||v<lo||v>hi)throw std::invalid_argument("invalid integer: "+s);
     return static_cast<int>(v);
+}
+struct Trace {
+    const char* directory=nullptr;
+    bool active=true;
+    std::map<std::string,int> occurrences;
+    std::string error;
+};
+bool trace_eval(ggml_tensor* tensor,bool ask,void* opaque){
+    auto& t=*static_cast<Trace*>(opaque);
+    if(!t.directory||!t.active)return false;
+    const std::string name=tensor->name;
+    bool selected=name=="hc_init"||name=="result_norm";
+    for(const char* prefix:{"hc_mixed-","linear_attn_out-","attn_output-","ffn_out-","l_last-"})
+        selected=selected||name.rfind(prefix,0)==0;
+    if(!selected||tensor->type!=GGML_TYPE_F32||!ggml_is_contiguous(tensor))return ask?false:true;
+    if(ask)return true;
+    try{
+        std::vector<float> host(static_cast<size_t>(ggml_nelements(tensor)));
+        ggml_backend_tensor_get(tensor,host.data(),0,host.size()*sizeof(float));
+        qwen4::write_activation(t.directory,name,t.occurrences[name]++,host.data(),host.size());
+        return true;
+    }catch(const std::exception& e){t.error=e.what();return false;}
 }
 struct Backend {
     Backend(){llama_backend_init();}
@@ -44,7 +70,10 @@ int main(int argc,char** argv){
         const auto* vocab=llama_model_get_vocab(model.get());
         const int count=llama_vocab_n_tokens(vocab);
         if(count!=248320)throw std::runtime_error("reference vocabulary mismatch");
+        Trace trace;
+        trace.directory=qwen4::trace_directory();
         auto cp=llama_context_default_params();
+        if(trace.directory){cp.cb_eval=trace_eval;cp.cb_eval_user_data=&trace;}
         cp.n_ctx=context;cp.n_batch=1;cp.n_ubatch=1;cp.n_seq_max=1;
         cp.n_threads=threads;cp.n_threads_batch=threads;
         cp.type_k=GGML_TYPE_F16;cp.type_v=GGML_TYPE_F16;
@@ -52,7 +81,10 @@ int main(int argc,char** argv){
         if(!ctx)throw std::runtime_error("reference context initialization failed");
         for(size_t i=0;i<tokens.size();++i){
             auto batch=llama_batch_get_one(&tokens[i],1);
-            if(llama_decode(ctx.get(),batch)!=0)throw std::runtime_error("reference decode failed");
+            const auto status=llama_decode(ctx.get(),batch);
+            if(!trace.error.empty())throw std::runtime_error(trace.error);
+            if(status!=0)throw std::runtime_error("reference decode failed");
+            trace.active=false;
             const float* logits=llama_get_logits_ith(ctx.get(),-1);
             if(!logits||std::fwrite(logits,sizeof(float),count,output.get())!=static_cast<size_t>(count))
                 throw std::runtime_error("reference logits unavailable or write failed");

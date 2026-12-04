@@ -45,3 +45,5 @@ jobs:
       - run: python tests/test_qwen4_logits_parity.py
       - run: python tests/test_qwen4_activation_parity.py
       - run: g++ -std=c++17 -Wall -Wextra -Werror tests/qwen4_trace_name_unit.cpp -o /tmp/qwen4_trace_name_unit && /tmp/qwen4_trace_name_unit
+      - run: g++ -std=c++17 -Wall -Wextra -Werror tests/qwen4_moe_probe_unit.cpp -o /tmp/qwen4_moe_probe_unit && /tmp/qwen4_moe_probe_unit
+      - run: g++ -std=c++17 -O2 -Wall -Wextra -Werror tools/qwen4_moe_probe.cpp src/qwen4/gguf_weights.cpp src/dsv4/gguf_reader.cpp -o /tmp/qwen4_moe_probe

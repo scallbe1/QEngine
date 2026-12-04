@@ -585,3 +585,7 @@ Manifest role counts and names are not independent proof of released-model
 completeness; actual checkpoint inventory, shape parity, fused expert
 pointer descriptors, stage placement, tied-weight deduplication and CUDA
 validation are still required. This is not a model executor.
+
+## Native GGUF source (PR24)
+
+Reuse the existing read-only GGUF reader with CPU-only type helpers. The Qwen4 wrapper requires a complete split set, qwen4exp architecture, nonoverlapping bounded tensor ranges and exclusively BF16/F32 payloads. Logical shapes reverse GGML dimensions; original bytes are never converted. Pass the BF16 subdirectory, not the parent containing separate MTP and vision files. The uploaded inventory shows 40 trunk layers and embedded block 40 (MTP); avoid loading duplicate separate MTP weights. Actual model load and numerical execution still need validation.

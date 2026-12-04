@@ -11,7 +11,8 @@
 #include <cstring>
 #include <set>
 
-#include "gguf_iq.h"
+#include "gguf_types.h"
+#include <cstdio>
 
 namespace dsv4 {
 

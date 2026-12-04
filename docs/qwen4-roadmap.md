@@ -617,3 +617,7 @@ See [SeanGPT bring-up and parity validation](qwen4-seangpt-validation.md). A sep
 ## First-token DeltaNet head-order correction
 
 Real BF16 GGUF activation comparison: embedding exact, initial HC relative L2 0.000439, layer 0 DeltaNet output relative L2 0.799092. The candidate GGUF path now uses cyclic value-to-key head mapping (value head modulo key-head count), rather than original grouped repeat-interleave. Original grouped layout remains available for other callers. Synthetic CPU test distinguishes the two layouts. This is a targeted correction hypothesis for the reordered GGUF format; actual CUDA activation and logits parity must be measured before declaring it correct.
+
+## SeanGPT runtime evidence after PR34
+
+Native CUDA build and 912-tensor BF16 checkpoint load succeeded. Eight-token comparison changed from 0/8 to 8/8 top-1 agreement; mean KL 4.50271 to 0.0415242. Positions 0 and 1 have KL near 1e-5, but position 2 reaches 0.164126. Extend tracing to the selected prompt position and Engram activations; do not assume full probability parity or long-context correctness. MTP remains pending.

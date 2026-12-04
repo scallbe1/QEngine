@@ -1,4 +1,4 @@
-"""Compare named first-token intermediate FP32 activations, not logits distributions."""
+"""Compare named single-position intermediate FP32 activations, not logits distributions."""
 import argparse
 from array import array
 import math
@@ -34,13 +34,15 @@ def metrics(a, b):
 def order(name):
     if name.startswith("hc_init"):
         return (-1, 0, name)
+    if name.startswith("ple_embd"):
+        return (1, -2, name)
     if name.startswith("result_norm"):
         return (40, 0, name)
     m = re.match(r"(.+)-(\d+)\.(\d+)\.f32$", name)
     if not m:
         return (41, 0, name)
     kind, layer, occurrence = m.groups()
-    phase = {"linear_attn_out":1, "attn_output":1, "ffn_out":3, "l_last":4}.get(kind, 0)
+    phase = {"linear_attn_out":1, "attn_output":1, "ffn_out":3, "l_last":4, "ple_gated_value":-1}.get(kind, 0)
     if kind == "hc_mixed":
         phase = int(occurrence)*2
     return int(layer), phase, name

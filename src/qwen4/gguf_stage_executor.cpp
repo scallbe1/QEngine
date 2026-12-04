@@ -131,7 +131,7 @@ struct GgufStageExecutor::Impl {
         progress.poisoned=true;
         if(plan.first==0)embed_token(gguf_token_shape(),embedding,token,residual,nullptr);
         else check(cudaMemcpy(residual,input.data(),8192*sizeof(float),cudaMemcpyHostToDevice),"stage residual input");
-        const char* trace=position==0?trace_directory():nullptr;
+        const char* trace=trace_directory_at(position);
         if(trace&&plan.first==0)trace_device_activation(trace,"hc_init",0,residual,8192,nullptr);
         for(auto& layer:layers){
             scratch.trace_layer=layer.id;

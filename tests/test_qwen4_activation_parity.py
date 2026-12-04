@@ -12,5 +12,8 @@ class TraceTests(unittest.TestCase):
     def test_order(self):
         names=["l_last-0.0.f32","hc_mixed-0.1.f32","hc_init.0.f32","linear_attn_out-0.0.f32","hc_mixed-0.0.f32"]
         self.assertEqual(sorted(names,key=order),[names[2],names[4],names[3],names[1],names[0]])
+    def test_engram_order(self):
+        names=["hc_mixed-1.0.f32","ple_gated_value-1.0.f32","ple_embd.0.f32","l_last-0.0.f32"]
+        self.assertEqual(sorted(names,key=order),[names[3],names[2],names[1],names[0]])
 if __name__=="__main__":
     unittest.main()

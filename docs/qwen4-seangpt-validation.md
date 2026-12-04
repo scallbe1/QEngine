@@ -96,8 +96,8 @@ and performance tuning are separate remaining work.
 
 If vocabulary logits differ substantially, compare intermediate activations
 before changing arithmetic. Set QWEN4_TRACE_DIR to a new existing directory
-for each run. Trace mode writes only first-token F32 tensors, with no
-overwrites. It synchronizes device buffers, so do not benchmark in trace
+for each run. Trace mode writes only one selected token's F32 tensors (position 0 by default), with no
+overwrites. Set QWEN4_TRACE_POSITION to a zero-based prompt position in both engines. It synchronizes device buffers, so do not benchmark in trace
 mode. The llama.cpp evaluation callback records named contiguous F32 graph
 nodes; graph fusion may hide some nodes. Use one input token (248044) and
 identical context/cache settings. Compile the reference runner with the same
@@ -108,3 +108,5 @@ Compare with `python3 tools/compare_qwen4_activations.py REF_DIR QE_DIR`.
 The first relative L2 error above 1% is a diagnostic, not a parity gate.
 
 The reference callback accepts exact original graph labels only. Scheduler-decorated aliases (e.g. `hc_mixed-0 (view)`) are skipped rather than written under misleading duplicate names. If a trace run aborts, use a new output directory and filename; existing files are never overwritten.
+
+For the eight-token BF16 parity case, use `QWEN4_TRACE_POSITION=2` with tokens `248044,1,2` and distinct fresh trace directories. Both engines must process the entire prefix; the callback requests the same graph labels on every step but writes only the selected position, preserving graph reuse. Compare Engram embedding and gated value when those labels are available. Do not interpret a top-1 match alone as full probability parity.

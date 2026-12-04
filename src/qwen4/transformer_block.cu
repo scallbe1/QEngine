@@ -49,12 +49,18 @@ void execute(HcShape s,const BlockWeights& w,BlockScratch t,BlockProgress& progr
     validate(s,w,t,residual);
     if(engram&&(!engram->table||engram->shape.hidden!=s.hidden||engram->shape.branches!=s.branches))
         throw std::invalid_argument("Engram block shape mismatch");
-    const char* trace=position==0&&t.trace_layer>=0?trace_directory():nullptr;
+    const char* trace=t.trace_layer>=0?trace_directory_at(position):nullptr;
     const auto suffix="-"+std::to_string(t.trace_layer);
     run_block_schedule(progress,position,
         [&](int phase){
-            if(phase==0&&engram)engram_gather_apply(*engram->table,engram->ids,engram->shape,
-                engram->weights,engram->scratch,engram->embedding,residual,engram->history,stream);
+            if(phase==0&&engram){
+                engram_gather_apply(*engram->table,engram->ids,engram->shape,
+                    engram->weights,engram->scratch,engram->embedding,residual,engram->history,stream);
+                if(trace){
+                    trace_device_activation(trace,"ple_embd",0,engram->scratch.embedding,engram->shape.embedding,stream);
+                    trace_device_activation(trace,"ple_gated_value"+suffix,0,engram->scratch.gated,engram->shape.width(),stream);
+                }
+            }
             hc_read(s,phase?w.moe_hc:w.mixer_hc,t.hc,residual,t.mixed,t.injection,stream);
             if(trace)trace_device_activation(trace,"hc_mixed"+suffix,phase,t.mixed,s.hidden,stream);
         },

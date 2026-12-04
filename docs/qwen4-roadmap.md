@@ -173,3 +173,30 @@ cmake --build build-qwen4 --target qwen4_cuda_expert_smoke
 
 CPU CI tests only the host oracle. CUDA compilation and execution need
 separate validation on the target GPU.
+
+## BF16 expert routing and aggregation (P2)
+
+The CPU routing reference computes BF16 router dot products with FP32
+accumulation, deterministic top-k, and an explicit choice of normalized
+selected probabilities or full softmax probabilities. A separate sigmoid
+helper supports a shared-expert gate. These are candidate primitives;
+confirm router score function, normalization, scaling, shared-expert shape,
+bias and activation rounding against the pinned official Qwen4 implementation.
+
+The CUDA selected-expert primitive reuses the single-expert kernel and
+accumulates weighted outputs on one device in stream order. All selected
+expert weights and scratch buffers must already reside on that device.
+It accepts explicit host-selected coefficients; it does not run the router
+on the GPU, perform multi-GPU expert parallelism, or bind actual checkpoint
+tensors. Sequential execution is intentionally correctness-first.
+
+```bash
+cmake -B build-qwen4 -G Ninja -DQE_BUILD_QWEN4_DEV=ON -DCMAKE_CUDA_ARCHITECTURES=86
+cmake --build build-qwen4 --target qwen4_cuda_moe_smoke
+./build-qwen4/qwen4_cuda_moe_smoke
+```
+
+CPU CI tests routing stability, ties, 256-expert top-8 selection, BF16
+dot products, shared gating and invalid logits. The optional CUDA test
+compares two routed experts plus a shared expert with a CPU reference on
+each visible GPU. Neither test certifies a full Qwen4 layer.

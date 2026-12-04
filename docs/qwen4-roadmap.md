@@ -605,3 +605,7 @@ Stage tensor names derive from a contiguous plan. Source headers and aggregate w
 ## Contiguous single-token trunk stage executor (PR28)
 
 Builds typed GGUF layers, per-layer recurrent and FP16 KV/index states, one shared stage scratch allocation set, host Engram gather from the original mapping, and optional final vocabulary logits. State is committed in order, failed stages are poisoned, and actual allocated state/scratch bytes must match the estimate. Supports one text sequence; no MTP execution, batching, rollback or context eviction. Host residual handoff is correctness-first. CPU regression checks memory accounting; CUDA compilation and execution on SeanGPT are still required.
+
+## Multi-GPU trunk model executor and CLI (PR29)
+
+The model validates the native GGUF, queries actual free VRAM on selected devices, plans and allocates contiguous stages, and runs tokens through all 40 trunk layers with host-staged FP32 residual handoffs. Tracks Engram token history across stages and poisons the sequence on any partial failure. `qwen4_gguf_decode` consumes explicit token IDs and can dump full FP32 logits per prompt token for comparison. Greedy generation is experimental. No automatic CPU or quantized fallback, MTP, multimodal inputs, tokenizer integration, batched prefill, API integration, or GPU validation. Start with a small context before 1M.

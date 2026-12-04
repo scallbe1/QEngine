@@ -250,3 +250,28 @@ cmake --build build-qwen4 --target qwen4_cuda_delta_smoke
 This is a correctness-first recurrent kernel, not a chunked prefill or
 performance implementation. CPU CI cannot certify CUDA compilation or
 device execution. Existing Flash-Next execution remains unchanged.
+
+## DeltaNet input components (P2/P5)
+
+Correctness-first CUDA primitives add native BF16 row-major projection,
+four-tap causal convolution with committed FP32 history, Q/K L2 normalization
+with explicit epsilon and Q scaling, and stable decay/beta transforms.
+The latter accepts a pretransformed nonpositive A coefficient, not A_log.
+These follow the upstream Flash-Next conventions; exact Qwen4 layouts,
+biases, normalization and rounding still require official reference parity.
+No implicit weight quantization, allocator or synchronization is introduced.
+
+CPU analytic tests and optional per-GPU smoke compare projection, three
+successive convolution history updates, normalization and gate values.
+The 8192x2048 projection test uses candidate combined Q/K/V dimensions.
+A full layer still needs verified tensor bindings, output gated RMS
+normalization/projection, integration with recurrence, chunked prefill
+and speculative state management.
+
+```bash
+cmake -B build-qwen4 -G Ninja -DQE_BUILD_QWEN4_DEV=ON -DCMAKE_CUDA_ARCHITECTURES=86
+cmake --build build-qwen4 --target qwen4_cuda_delta_components_smoke
+./build-qwen4/qwen4_cuda_delta_components_smoke
+```
+
+CPU CI does not compile CUDA or execute GPU tests.

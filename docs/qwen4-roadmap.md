@@ -300,3 +300,32 @@ cmake --build build-qwen4 --target qwen4_cuda_delta_forward_smoke
 ./build-qwen4/qwen4_cuda_delta_forward_smoke
 ```
 CPU CI cannot certify CUDA compilation or execution.
+
+## Selected-token attention (P2/P5/P6)
+
+The experimental single-token attention primitive implements grouped-query
+attention over explicit, sorted, unique causal row IDs per query head.
+It reads contiguous FP16 or BF16 K/V payloads without additional cache
+quantization, computes FP32 dot products, stable softmax and weighted
+value reduction. The CPU oracle uses double accumulation independently.
+Invalid device row IDs or nonfinite scores yield NaN output for that head
+without invalid cache reads; callers must check before committing a token.
+The position field accepts up to 1048575; scratch scales with the selected
+rows, not context capacity. No allocation, synchronization or KV writes.
+
+This is only the selected-row attention math, not the Qwen4 indexer,
+block expansion/tail policy, RoPE, projection, cache management or full
+layer. FP8 KV, paging and distributed attention remain future work.
+The CPU test validates causal rejection, grouped heads, extreme logits,
+16-bit formats and the 1M dimension limit. The optional CUDA smoke uses
+candidate 16/2 heads, width 256 and 2048 selected rows over 4096 allocated
+rows plus an odd-size FP16 case. It does not allocate a million-token cache.
+
+```bash
+cmake -B build-qwen4 -G Ninja -DQE_BUILD_QWEN4_DEV=ON -DCMAKE_CUDA_ARCHITECTURES=86
+cmake --build build-qwen4 --target qwen4_cuda_attention_smoke
+./build-qwen4/qwen4_cuda_attention_smoke
+```
+
+CPU CI does not certify CUDA compilation or execution. Correctness-first
+serial softmax and per-head value loops are not performance targets.

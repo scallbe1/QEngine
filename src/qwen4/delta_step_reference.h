@@ -7,13 +7,22 @@ namespace qwen4 {
 // State [value_heads, key_dim, value_dim], Q/K [key_heads, key_dim],
 // V/output [value_heads, value_dim], decay/beta [value_heads].
 // Q/K are already normalized and Q scaled by the caller. GQA head
-// mapping is contiguous groups of value heads per key head.
+// mapping depends on source layout: native grouped heads or GGUF cyclic heads.
+enum class DeltaHeadLayout { grouped, cyclic };
 struct DeltaShape {
     int key_heads, value_heads, key_dim, value_dim;
+    DeltaHeadLayout layout=DeltaHeadLayout::grouped;
+#ifdef __CUDACC__
+    __host__ __device__
+#endif
+    constexpr int key_head(int h) const {
+        return layout==DeltaHeadLayout::cyclic?h%key_heads:h/(value_heads/key_heads);
+    }
     void validate() const {
         if (key_heads <= 0 || value_heads <= 0 || key_dim <= 0 || value_dim <= 0 ||
             value_heads % key_heads || key_heads > 256 || value_heads > 256 ||
-            key_dim > 4096 || value_dim > 4096)
+            key_dim > 4096 || value_dim > 4096 ||
+            (layout!=DeltaHeadLayout::grouped&&layout!=DeltaHeadLayout::cyclic))
             throw std::invalid_argument("invalid DeltaNet dimensions");
     }
 };
@@ -29,7 +38,7 @@ inline void delta_step_reference(DeltaShape shape, const float* q, const float* 
             !std::isfinite(beta[h]) || beta[h] < 0.f || beta[h] > 1.f)
             throw std::invalid_argument("invalid DeltaNet decay or beta");
     for (int h = 0; h < shape.value_heads; ++h) {
-        const int kh = h / (shape.value_heads / shape.key_heads);
+        const int kh = shape.key_head(h);
         const float* qh = q + static_cast<size_t>(kh) * shape.key_dim;
         const float* kk = k + static_cast<size_t>(kh) * shape.key_dim;
         float* sh = state + static_cast<size_t>(h) * shape.key_dim * shape.value_dim;

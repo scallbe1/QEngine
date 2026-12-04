@@ -223,3 +223,30 @@ bit patterns, and invalid requests. No model forward pass is wired up.
 g++ -std=c++17 -Wall -Wextra -Werror -pthread tests/qwen4_engram_table_unit.cpp src/qwen4/engram_table.cpp src/qwen4/native_weights.cpp src/safetensors.cpp -o /tmp/qwen4_engram_table_unit
 /tmp/qwen4_engram_table_unit
 ```
+
+## Gated DeltaNet recurrence (P2/P5)
+
+The independent single-token FP32 recurrence follows the upstream
+Flash-Next delta-rule ordering: decay state, predict with normalized K,
+apply beta-weighted error outer product, then read with normalized/scaled Q.
+The primitive supports grouped value heads and explicit per-head decay/beta.
+It does not allocate, convert weights, or synchronize the stream. Its state
+is committed immediately; speculative verification must use a separate
+rollback or deferred-commit design.
+
+Qwen4's exact Q/K normalization, gate/decay parameterization, head ordering,
+causal convolution, BF16 projections, output gating/norm and reference
+activation rounding must be verified and implemented before a complete
+layer is possible. The CPU oracle covers analytic state updates and edge
+gates. The optional GPU test compares output and state over eight successive
+tokens at odd dimensions and candidate Qwen4 16/32 heads, 128/128 widths.
+
+```bash
+cmake -B build-qwen4 -G Ninja -DQE_BUILD_QWEN4_DEV=ON -DCMAKE_CUDA_ARCHITECTURES=86
+cmake --build build-qwen4 --target qwen4_cuda_delta_smoke
+./build-qwen4/qwen4_cuda_delta_smoke
+```
+
+This is a correctness-first recurrent kernel, not a chunked prefill or
+performance implementation. CPU CI cannot certify CUDA compilation or
+device execution. Existing Flash-Next execution remains unchanged.

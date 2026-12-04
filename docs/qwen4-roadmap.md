@@ -329,3 +329,32 @@ cmake --build build-qwen4 --target qwen4_cuda_attention_smoke
 
 CPU CI does not certify CUDA compilation or execution. Correctness-first
 serial softmax and per-head value loops are not performance targets.
+
+## Sparse block index scoring and causal selection (P2/P6)
+
+The candidate indexer scores completed blocks using the upstream Flash-Next
+sum of rectified query-head dot products scaled by inverse square root of
+head width. CUDA reads original BF16 pooled key payloads and FP32 queries;
+CPU reference uses double accumulation. Host selection expands top-ranked
+completed blocks into sorted unique token IDs and always includes the
+incomplete causal tail. Exact-budget mode uses earlier block IDs to break
+ties; threshold-tie mode matches upstream threshold compaction but may
+exceed the nominal budget (even the selected-attention primitive's current
+65536 row limit). Callers must check capacity, never truncate implicitly.
+
+CPU tests include 1M logical positions, short-context bypass behavior,
+ties, nonfinite scores and causal boundaries. GPU smoke compares score
+arrays at candidate 4x128 index dimensions and rejects nonfinite scores.
+GPU-native top-k, pooled-key preparation (normalization, RoPE, BF16
+rounding), token-to-query-head list replication, and cache updates are
+not implemented here. Actual Qwen4 index policy must be verified against
+the pinned reference; this is not a complete indexer or 1M inference.
+The CUDA score kernel is correctness-first, and host selection incurs a
+transfer; it is not the eventual optimized decode path.
+
+```bash
+cmake -B build-qwen4 -G Ninja -DQE_BUILD_QWEN4_DEV=ON -DCMAKE_CUDA_ARCHITECTURES=86
+cmake --build build-qwen4 --target qwen4_cuda_index_smoke
+./build-qwen4/qwen4_cuda_index_smoke
+```
+CPU CI does not certify CUDA compilation or execution.

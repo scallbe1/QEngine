@@ -26,3 +26,4 @@ jobs:
       - run: g++ -std=c++17 -Wall -Wextra -Werror tests/qwen4_delta_components_unit.cpp -o /tmp/qwen4_delta_components_unit && /tmp/qwen4_delta_components_unit
       - run: g++ -std=c++17 -Wall -Wextra -Werror tests/qwen4_delta_forward_unit.cpp -o /tmp/qwen4_delta_forward_unit && /tmp/qwen4_delta_forward_unit
       - run: g++ -std=c++17 -Wall -Wextra -Werror tests/qwen4_selected_attention_unit.cpp -o /tmp/qwen4_selected_attention_unit && /tmp/qwen4_selected_attention_unit
+      - run: g++ -std=c++17 -Wall -Wextra -Werror tests/qwen4_sparse_index_unit.cpp -o /tmp/qwen4_sparse_index_unit && /tmp/qwen4_sparse_index_unit

@@ -537,3 +537,36 @@ cmake -B build-qwen4 -G Ninja -DQE_BUILD_QWEN4_DEV=ON -DCMAKE_CUDA_ARCHITECTURES
 cmake --build build-qwen4 --target qwen4_cuda_token_io_smoke
 ./build-qwen4/qwen4_cuda_token_io_smoke
 ```
+
+## Candidate checkpoint binding manifest (P2/P3)
+
+The header-only binder consumes the existing audit JSON and enumerates
+required trunk tensor roles, validating exact names, BF16 dtype, logical
+shapes and byte counts. It records fused expert layout, interleaved Q/gate,
+index projection splits, HC injection concatenation and derived FP32
+DeltaNet parameter transforms. Tied embeddings require an explicit flag.
+The candidate layout is derived from upstream Flash-Next naming; it has
+NOT been verified against the released Qwen4 checkpoint. In particular,
+norm/conv shapes, BF16 A_log/dt_bias, shared-expert width and Engram placement
+may differ. Reject rather than reshape, alias or coerce a mismatch.
+Unclassified tensors fail unless explicitly deferred with nonoverlapping
+prefixes. Deferred tensors are retained in the manifest, not discarded.
+MTP, vision and Engram table shard mapping are not validated by this
+trunk binder; no runtime GPU binding or tensor staging is performed.
+
+Run against an original (not GGUF or quantized) safetensors directory:
+
+```bash
+python3 tools/inspect_qwen4_checkpoint.py /path/to/Qwen4-35B-A3B --output qwen4-inventory.json
+python3 tools/bind_qwen4_checkpoint.py qwen4-inventory.json --output qwen4-bindings.json \
+  --expert-layout fused --engram-layer 1 --engram-width 2048
+```
+
+The flags above are candidate settings, not verified model properties.
+Inspect the actual inventory and add exact deferred prefixes as appropriate.
+The binder emits mismatch diagnostics even when candidate validation fails.
+A successful header report is not inference verification. Synthetic CPU
+tests exercise complete candidate role coverage, both expert layouts,
+ties, rejection and accounting; no payload is loaded. The next binding
+step must construct runtime descriptors from verified tensor spans and
+stage them without changing original weight bytes.

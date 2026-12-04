@@ -34,3 +34,4 @@ jobs:
       - run: g++ -std=c++17 -Wall -Wextra -Werror tests/qwen4_block_schedule_unit.cpp -o /tmp/qwen4_block_schedule_unit && /tmp/qwen4_block_schedule_unit
       - run: g++ -std=c++17 -Wall -Wextra -Werror tests/qwen4_engram_compute_unit.cpp -o /tmp/qwen4_engram_compute_unit && /tmp/qwen4_engram_compute_unit
       - run: g++ -std=c++17 -Wall -Wextra -Werror tests/qwen4_token_io_unit.cpp -o /tmp/qwen4_token_io_unit && /tmp/qwen4_token_io_unit
+      - run: python tests/test_qwen4_checkpoint_bindings.py

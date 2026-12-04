@@ -597,3 +597,7 @@ The supplied model inventory establishes 912 tensors across three main shards: 4
 ## Native FP32 parameter arithmetic (PR26)
 
 GGUF F32 routers, grouped normalization and convolution parameters now remain native via a non-owning BF16/F32 parameter view in CPU and CUDA arithmetic. The GGUF path must select norm_offset=0 for pre-folded gamma and disable explicit HC BF16 activation rounding to match the supplied llama.cpp graph. Engram zero-dot gating can select exact zero sign as in that graph. Original candidate defaults remain available for previous tests. DeltaNet sigmoid gate is confirmed by the supplied llama.cpp implementation; A and dt already stored as FP32 must not be transformed again. Actual CUDA and numerical parity are outstanding; text-only scalar positions use identical axes of IMRoPE, and index cache precision/selection ties still need parity checks.
+
+## GGUF stage weight ownership and typed layer bindings (PR27)
+
+Stage tensor names derive from a contiguous plan. Source headers and aggregate weight budgets are checked before allocation. BF16/F32 bytes remain exact; interleaved Q/gate rows are copied into two contiguous views in one allocation. DeltaNet QKV/Z and beta/alpha split by offset, F32 decay is used as stored, and all 256 experts are typed views into their three original stacked matrices. Engram table can be a non-owning contiguous host mapping. Mock regression checks exact BF16/F32 payloads, budget and rollback. CUDA execution, state allocation, typed descriptor integration and numerical reference parity remain pending.

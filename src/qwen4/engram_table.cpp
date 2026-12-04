@@ -30,6 +30,17 @@ EngramTable::EngramTable(const NativeWeights& weights, size_t width,
     }
 }
 
+EngramTable::EngramTable(const TensorInfo& t):width_(0){
+    if(t.dtype!="BF16"||t.shape.size()!=2||t.shape[0]<=0||t.shape[1]<=0||!t.data||
+       static_cast<uint64_t>(t.shape[1])>std::numeric_limits<size_t>::max()/2||
+       static_cast<uint64_t>(t.shape[0])>std::numeric_limits<size_t>::max()/2/static_cast<size_t>(t.shape[1]))
+        throw std::invalid_argument("invalid contiguous Engram tensor");
+    width_=static_cast<size_t>(t.shape[1]);
+    const size_t rows=static_cast<size_t>(t.shape[0]);
+    payload_bytes_=rows*width_*2;
+    if(t.nbytes!=payload_bytes_)throw std::invalid_argument("Engram tensor byte mismatch");
+    ends_.push_back(rows);data_.push_back(t.data);
+}
 void EngramTable::gather(const std::vector<uint64_t>& row_ids, uint16_t* destination,
                          size_t capacity_elements) const {
     if (row_ids.size() > capacity_elements / width_ ||

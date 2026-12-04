@@ -163,7 +163,7 @@ endif()
 option(QE_BUILD_QWEN4_DEV "Build experimental Qwen4 weight staging library and smoke test" OFF)
 if(QE_BUILD_QWEN4_DEV)
   add_library(qwen4_weights STATIC src/qwen4/native_weights.cpp src/qwen4/device_weights.cpp src/qwen4/runtime_bindings.cpp
-              src/qwen4/cuda_backend.cpp src/qwen4/engram_table.cpp src/qwen4/kv_cache.cpp src/qwen4/gguf_weights.cpp src/qwen4/gguf_schema.cpp src/dsv4/gguf_reader.cpp src/safetensors.cpp)
+              src/qwen4/cuda_backend.cpp src/qwen4/engram_table.cpp src/qwen4/kv_cache.cpp src/qwen4/gguf_weights.cpp src/qwen4/gguf_schema.cpp src/qwen4/gguf_stage_weights.cpp src/dsv4/gguf_reader.cpp src/safetensors.cpp)
   target_link_libraries(qwen4_weights PUBLIC CUDA::cudart)
   add_executable(qwen4_gguf_inspect tools/qwen4_gguf_inspect.cpp)
   target_link_libraries(qwen4_gguf_inspect PRIVATE qwen4_weights)

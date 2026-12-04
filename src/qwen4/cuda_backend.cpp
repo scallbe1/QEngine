@@ -43,6 +43,13 @@ void CudaBackend::upload(int device, void* destination, const void* source, size
     check(cudaStreamSynchronize(nullptr), "cudaStreamSynchronize native weights");
 }
 
+void CudaBackend::copy_device(int device, void* destination, const void* source, size_t bytes) {
+    DeviceScope scope(device);
+    // Correctness-first synchronous path. Caller must finish prior work.
+    check(cudaMemcpy(destination, source, bytes, cudaMemcpyDeviceToDevice), "cudaMemcpy native KV");
+    check(cudaStreamSynchronize(nullptr), "cudaStreamSynchronize native KV");
+}
+
 void CudaBackend::release(int device, void* pointer) noexcept {
     if (!pointer) return;
     try {

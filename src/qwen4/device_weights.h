@@ -1,6 +1,7 @@
 #pragma once
 #include "native_weights.h"
 #include <vector>
+#include <stdexcept>
 
 namespace qwen4 {
 // Backend must outlive its arena. Transfers are synchronous, and release
@@ -10,6 +11,10 @@ public:
     virtual ~DeviceBackend() = default;
     virtual void* allocate(int device, size_t bytes) = 0;
     virtual void upload(int device, void* destination, const void* source, size_t bytes) = 0;
+    // Synchronous same-device copy, optional for weight-only backends.
+    virtual void copy_device(int, void*, const void*, size_t) {
+        throw std::runtime_error("device copy not supported");
+    }
     virtual void release(int device, void* pointer) noexcept = 0;
 };
 

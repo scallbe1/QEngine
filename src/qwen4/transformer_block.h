@@ -1,6 +1,7 @@
 #pragma once
 #include "block_schedule.h"
 #include "hc.h"
+#include "engram_compute.h"
 #include "bf16_moe.h"
 #include "moe_routing_reference.h"
 #include "delta_forward.h"
@@ -44,8 +45,8 @@ struct SparseBlockMixer {
 // Engram and embedding/final head are not part of this wrapper.
 void transformer_block(HcShape shape,const BlockWeights& weights,BlockScratch scratch,
                        DeltaBlockMixer mixer,BlockProgress& progress,int position,
-                       float* residual,cudaStream_t stream);
+                       float* residual,cudaStream_t stream,const BlockEngram* engram=nullptr);
 void transformer_block(HcShape shape,const BlockWeights& weights,BlockScratch scratch,
                        SparseBlockMixer mixer,BlockProgress& progress,int position,
-                       float* residual,cudaStream_t stream);
+                       float* residual,cudaStream_t stream,const BlockEngram* engram=nullptr);
 }

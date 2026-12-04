@@ -162,7 +162,7 @@ endif()
 # Independent native Qwen4 weight staging, not an inference engine.
 option(QE_BUILD_QWEN4_DEV "Build experimental Qwen4 weight staging library and smoke test" OFF)
 if(QE_BUILD_QWEN4_DEV)
-  add_library(qwen4_weights STATIC src/qwen4/native_weights.cpp src/qwen4/device_weights.cpp
+  add_library(qwen4_weights STATIC src/qwen4/native_weights.cpp src/qwen4/device_weights.cpp src/qwen4/runtime_bindings.cpp
               src/qwen4/cuda_backend.cpp src/qwen4/engram_table.cpp src/qwen4/kv_cache.cpp src/safetensors.cpp)
   target_link_libraries(qwen4_weights PUBLIC CUDA::cudart)
   add_library(qwen4_expert STATIC src/qwen4/bf16_expert.cu src/qwen4/bf16_moe.cu)

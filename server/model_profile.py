@@ -143,6 +143,17 @@ class Profile:
         cfg = _load(os.path.join(model_dir, "config.json"))
         text = cfg.get("text_config") or cfg
         self.model_type = cfg.get("model_type") or text.get("model_type") or ""
+        # The upstream Flash-Next backend uses qwen4_exp but is specialized to
+        # Qwen3.8. Never silently route the released Qwen4 family into it or
+        # the default 27B backend while native Qwen4 support is under development.
+        for model_type in (cfg.get("model_type"), text.get("model_type")):
+            if (isinstance(model_type, str) and
+                    (model_type == "qwen4" or model_type.startswith("qwen4_")) and
+                    not model_type.startswith("qwen4_exp")):
+                raise ValueError(
+                    f"Unsupported Qwen4 model_type {model_type!r}: native Qwen4 "
+                    "inference is not implemented; see docs/qwen4-roadmap.md"
+                )
         self.family = ("qwen38-flash-next" if self.model_type.startswith("qwen4_exp") else
                        "glm53-flash" if self.model_type.startswith("glm5_next") else
                        "gptoss" if self.model_type == "gpt_oss" else

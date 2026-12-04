@@ -601,3 +601,7 @@ GGUF F32 routers, grouped normalization and convolution parameters now remain na
 ## GGUF stage weight ownership and typed layer bindings (PR27)
 
 Stage tensor names derive from a contiguous plan. Source headers and aggregate weight budgets are checked before allocation. BF16/F32 bytes remain exact; interleaved Q/gate rows are copied into two contiguous views in one allocation. DeltaNet QKV/Z and beta/alpha split by offset, F32 decay is used as stored, and all 256 experts are typed views into their three original stacked matrices. Engram table can be a non-owning contiguous host mapping. Mock regression checks exact BF16/F32 payloads, budget and rollback. CUDA execution, state allocation, typed descriptor integration and numerical reference parity remain pending.
+
+## Contiguous single-token trunk stage executor (PR28)
+
+Builds typed GGUF layers, per-layer recurrent and FP16 KV/index states, one shared stage scratch allocation set, host Engram gather from the original mapping, and optional final vocabulary logits. State is committed in order, failed stages are poisoned, and actual allocated state/scratch bytes must match the estimate. Supports one text sequence; no MTP execution, batching, rollback or context eviction. Host residual handoff is correctness-first. CPU regression checks memory accounting; CUDA compilation and execution on SeanGPT are still required.

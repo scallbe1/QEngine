@@ -73,6 +73,11 @@ void KvCache::append(bool device_source,int layer,int position,Kv16 format,
     // Failed second transfer never exposes a partially written row.
     ++l.length;
 }
+void KvCache::truncate_layer(int layer,int length){
+    if(layer<0||layer>=spec_.layers)throw std::out_of_range("invalid KV layer");
+    if(length<0||length>layers_[layer].length)throw std::invalid_argument("invalid KV length");
+    layers_[layer].length=length;
+}
 void KvCache::truncate_all(int length){
     if(length<0)throw std::invalid_argument("negative KV length");
     for(const auto& l:layers_)if(length>l.length)

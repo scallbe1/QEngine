@@ -411,3 +411,28 @@ cmake --build build-qwen4 --target qwen4_cuda_kv_smoke
 ./build-qwen4/qwen4_cuda_kv_smoke
 ```
 CPU CI does not certify CUDA compilation or execution.
+
+## Integrated sparse mixer (P2/P6)
+
+Candidate single-token CUDA wrapper connects separate BF16 Q/K/V/gate and
+index projections, RMS/partial RoPE, explicit 16-bit KV conversion, index
+raw-key ring and pooled keys, host block selection, selected attention,
+sigmoid output gating and BF16 output projection. Uses caller-owned buffers.
+The cache position drives append/retry. Output readback checks finiteness
+and restores this layer's logical KV length on post-append failure. Index
+state is not a general rollback mechanism; truncating into older blocks
+requires restoring the raw-key ring. All operations are correctness-first
+and synchronous; host score selection and validation are not a throughput
+implementation. Candidate tensor layout, normalization and gate semantics
+remain unverified against the official model. No full transformer block,
+GPU-native selection, FP8 cache or million-token allocation is demonstrated.
+
+CPU tests validate shape, selection capacity and per-layer rollback.
+Optional six-token GPU smoke checks FP16 and BF16 on each visible device
+with synthetic constant weights through completed block and tail boundaries.
+
+```bash
+cmake -B build-qwen4 -G Ninja -DQE_BUILD_QWEN4_DEV=ON -DCMAKE_CUDA_ARCHITECTURES=86
+cmake --build build-qwen4 --target qwen4_cuda_sparse_forward_smoke
+./build-qwen4/qwen4_cuda_sparse_forward_smoke
+```

@@ -158,3 +158,17 @@ if(EXISTS ${CMAKE_CURRENT_SOURCE_DIR}/src/glm/glm.cu)
   target_link_libraries(qglm PRIVATE CUDA::cudart CUDA::cuda_driver CUDA::cublas)
   set_source_files_properties(src/glm/glm_cpu.cpp PROPERTIES COMPILE_OPTIONS "-O3;-mtune=znver4")
 endif()
+
+# Independent native Qwen4 weight staging, not an inference engine.
+option(QE_BUILD_QWEN4_DEV "Build experimental Qwen4 weight staging library and smoke test" OFF)
+if(QE_BUILD_QWEN4_DEV)
+  add_library(qwen4_weights STATIC src/qwen4/native_weights.cpp src/qwen4/device_weights.cpp
+              src/qwen4/cuda_backend.cpp src/safetensors.cpp)
+  target_link_libraries(qwen4_weights PUBLIC CUDA::cudart)
+  if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/tests/qwen4_cuda_transfer_smoke.cpp")
+    add_executable(qwen4_cuda_transfer_smoke tests/qwen4_cuda_transfer_smoke.cpp)
+    target_link_libraries(qwen4_cuda_transfer_smoke PRIVATE qwen4_weights)
+    add_test(NAME qwen4_cuda_transfer_smoke COMMAND qwen4_cuda_transfer_smoke)
+    set_tests_properties(qwen4_cuda_transfer_smoke PROPERTIES SKIP_RETURN_CODE 77)
+  endif()
+endif()

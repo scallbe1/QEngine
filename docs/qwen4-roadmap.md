@@ -88,3 +88,17 @@ CPU regression:
 g++ -std=c++17 -Wall -Wextra -Werror -pthread tests/qwen4_native_weights_unit.cpp src/qwen4/native_weights.cpp src/safetensors.cpp -o /tmp/qwen4_native_weights_unit
 /tmp/qwen4_native_weights_unit
 ```
+
+## GPU weight staging (P2)
+
+The experimental `DeviceWeights` arena validates native BF16 source slices and enforces an explicit per-device weight budget before allocating. Each arena owns its allocations; failed transfers roll back and destruction frees them. The CUDA backend uses synchronous byte copies and restores the caller's device selection. No dtype conversion is performed. This budget accounts for requested weight payload bytes only, not CUDA allocator overhead, KV, indexer, recurrence, or scratch; callers must reserve those separately. No actual model layer placement or inference is wired up.
+
+CPU CI exercises multiple simulated devices, byte fidelity, range checks, budget limits and allocation/copy failure recovery. Optional real-device smoke test (no checkpoint needed):
+
+```bash
+cmake -B build-qwen4 -G Ninja -DQE_BUILD_QWEN4_DEV=ON -DCMAKE_CUDA_ARCHITECTURES=86
+cmake --build build-qwen4 --target qwen4_cuda_transfer_smoke
+./build-qwen4/qwen4_cuda_transfer_smoke
+```
+
+The GPU test copies eight bytes to and from each visible GPU and checks exact equality. It is not a throughput benchmark, and neither it nor the library loads the full model yet.

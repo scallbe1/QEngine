@@ -511,3 +511,29 @@ cmake -B build-qwen4 -G Ninja -DQE_BUILD_QWEN4_DEV=ON -DCMAKE_CUDA_ARCHITECTURES
 cmake --build build-qwen4 --target qwen4_cuda_engram_smoke
 ./build-qwen4/qwen4_cuda_engram_smoke
 ```
+
+## Native token embeddings and output head (P2/P5)
+
+Token lookup widens the selected original BF16 embedding row and replicates
+it into every residual branch, matching the upstream candidate convention.
+The final learned HC mixer uses only rank down-projection rows, not an
+injection matrix; its existing per-branch RMS normalization supplies the
+head input normalization. No extra unverified final norm is added. A
+separate original BF16 vocabulary projection emits FP32 logits in token-ID
+order, either for the full table or an explicit contiguous slice. Embedding
+and head tying is an explicit caller decision, not inferred. CPU greedy
+selection validates finite logits and breaks ties by lower token ID.
+
+CPU analytic tests cover lookup, final read without injection weights,
+vocabulary slices and greedy selection. Optional CUDA smoke compares
+synthetic token IO and final mixer at small vocabulary sizes, including
+candidate hidden 2048, rank 256, four branches. No full checkpoint logits
+or CUDA execution have been validated. Production full-vocabulary
+throughput, tokenizer, sampling, checkpoint bindings and multi-GPU
+orchestration remain outstanding.
+
+```bash
+cmake -B build-qwen4 -G Ninja -DQE_BUILD_QWEN4_DEV=ON -DCMAKE_CUDA_ARCHITECTURES=86
+cmake --build build-qwen4 --target qwen4_cuda_token_io_smoke
+./build-qwen4/qwen4_cuda_token_io_smoke
+```

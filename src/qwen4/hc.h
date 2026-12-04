@@ -9,7 +9,7 @@ namespace qwen4 {
 // Stream-ordered; no internal allocation or synchronization.
 // hc_write does not clear output and commits residual immediately.
 void hc_read(HcShape s,HcWeights w,HcScratch t,const float* residual,
-             float* mixed,float* injection,cudaStream_t stream);
+             float* mixed,float* injection,cudaStream_t stream,bool inject=true);
 void hc_write(HcShape s,float* residual,const float* injection,
               const float* output,cudaStream_t stream);
 }

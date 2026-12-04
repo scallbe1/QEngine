@@ -24,20 +24,20 @@ struct HcScratch {
     float *normalized,*down,*latent,*gates;
 };
 inline void validate_hc(HcShape s,HcWeights w,HcScratch t,const float* residual,
-                        float* mixed,float* injection){
+                        float* mixed,float* injection,bool inject=true){
     s.validate();
     if(!w.norm||!w.down||!w.up||!t.normalized||!t.down||!t.latent||!t.gates||
-       !residual||!mixed||!injection)
+       !residual||!mixed||(inject&&!injection))
         throw std::invalid_argument("missing hyper-connection buffers");
     const float* pointers[]={residual,t.normalized,t.down,t.latent,t.gates,mixed,injection};
     for(size_t i=0;i<7;++i)for(size_t j=0;j<i;++j)
-        if(pointers[i]==pointers[j])throw std::invalid_argument("aliased hyper-connection buffers");
+        if(pointers[i]&&pointers[i]==pointers[j])throw std::invalid_argument("aliased hyper-connection buffers");
 }
 // FP32 residual and injection; explicit BF16 activation rounding at
 // normalized input, bottleneck and mixed output boundaries.
 inline void hc_read_reference(HcShape s,HcWeights w,HcScratch t,const float* residual,
-                              float* mixed,float* injection){
-    validate_hc(s,w,t,residual,mixed,injection);
+                              float* mixed,float* injection,bool inject=true){
+    validate_hc(s,w,t,residual,mixed,injection,inject);
     for(int b=0;b<s.branches;++b){
         const int start=b*s.hidden;
         index_norm_reference(residual+start,w.norm+start,t.normalized+start,
@@ -46,10 +46,10 @@ inline void hc_read_reference(HcShape s,HcWeights w,HcScratch t,const float* res
             auto& x=t.normalized[start+j];x=bf16_to_float(bf16_round(x));
         }
     }
-    delta_projection_reference(w.down,t.normalized,t.down,s.rank+s.branches,s.width());
+    delta_projection_reference(w.down,t.normalized,t.down,s.rank+(inject?s.branches:0),s.width());
     for(int j=0;j<s.rank;++j)
         t.latent[j]=bf16_to_float(bf16_round(silu(t.down[j]/s.branches)));
-    for(int b=0;b<s.branches;++b)injection[b]=2.f*delta_sigmoid(t.down[s.rank+b]/s.branches);
+    if(inject)for(int b=0;b<s.branches;++b)injection[b]=2.f*delta_sigmoid(t.down[s.rank+b]/s.branches);
     delta_projection_reference(w.up,t.latent,t.gates,s.width(),s.rank);
     for(int j=0;j<s.hidden;++j){
         float sum=0.f;

@@ -36,7 +36,7 @@ inline void validate_hc(HcShape s,HcWeights w,HcScratch t,const float* residual,
 // FP32 residual and injection; explicit BF16 activation rounding at
 // normalized input, bottleneck and mixed output boundaries.
 inline void hc_read_reference(HcShape s,HcWeights w,HcScratch t,const float* residual,
-                              float* mixed,float* injection){
+                              float* mixed,float* injection,bool inject=true){
     validate_hc(s,w,t,residual,mixed,injection,inject);
     for(int b=0;b<s.branches;++b){
         const int start=b*s.hidden;

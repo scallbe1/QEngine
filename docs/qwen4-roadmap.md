@@ -570,3 +570,18 @@ tests exercise complete candidate role coverage, both expert layouts,
 ties, rejection and accounting; no payload is loaded. The next binding
 step must construct runtime descriptors from verified tensor spans and
 stage them without changing original weight bytes.
+
+## Runtime staging from candidate binding manifest (P3)
+
+RuntimeBindings checks successful PR22 manifest headers against the actual
+mapped native checkpoint before allocation. Stage requests split interleaved
+Q/gate and index Q/K projections and concatenate HC down/injection rows.
+Fused expert weights remain contiguous, with original BF16 bytes.
+Only derived DeltaNet A=-exp(A_log) and dt_bias are widened to FP32.
+StagedBindings validates ranges and exact output budgets before allocation,
+copies synchronously and releases all allocations on error. CPU mock tests
+exercise Q/gate layout, derived parameter values, budget and copy failures.
+Manifest role counts and names are not independent proof of released-model
+completeness; actual checkpoint inventory, shape parity, fused expert
+pointer descriptors, stage placement, tied-weight deduplication and CUDA
+validation are still required. This is not a model executor.

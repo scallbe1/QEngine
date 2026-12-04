@@ -18,7 +18,11 @@ struct DeltaForwardShape {
     }
 };
 struct DeltaForwardWeights {
-    const uint16_t *qkv, *conv, *a, *b, *z, *norm, *out;
+    const uint16_t *qkv;
+    NativeParam conv;
+    const uint16_t *a,*b,*z;
+    NativeParam norm;
+    const uint16_t *out;
     const float *A, *dt; // A is already transformed, nonpositive
 };
 struct DeltaForwardScratch {
@@ -41,7 +45,7 @@ inline void validate_delta_forward(DeltaForwardShape s, DeltaForwardWeights w,
 }
 // Shared per-head norm weight [value_dim]. FP32 normalized activation;
 // sigmoid output gate follows upstream Flash-Next (rounding differs).
-inline void delta_output_reference(const float* rec,const float* z,const uint16_t* w,
+inline void delta_output_reference(const float* rec,const float* z,NativeParam w,
                                     float* gated,int heads,int dim,float eps) {
     for(int h=0;h<heads;++h) {
         const size_t base=static_cast<size_t>(h)*dim;
@@ -49,7 +53,7 @@ inline void delta_output_reference(const float* rec,const float* z,const uint16_
         for(int j=0;j<dim;++j) ss=std::fma(rec[base+j],rec[base+j],ss);
         const float scale=1.f/std::sqrt(ss/dim+eps);
         for(int j=0;j<dim;++j)
-            gated[base+j]=rec[base+j]*scale*bf16_to_float(w[j])*delta_sigmoid(z[base+j]);
+            gated[base+j]=rec[base+j]*scale*w[j]*delta_sigmoid(z[base+j]);
     }
 }
 inline void delta_forward_reference(DeltaForwardShape s,DeltaForwardWeights w,

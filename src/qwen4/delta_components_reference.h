@@ -1,5 +1,6 @@
 #pragma once
 #include "bf16_expert_reference.h"
+#include "native_param.h"
 #include <cmath>
 #include <cstddef>
 
@@ -13,19 +14,22 @@ inline float delta_sigmoid(float x) {
 inline float delta_softplus(float x) {
     return std::fmax(x,0.f)+std::log1p(std::exp(-std::fabs(x)));
 }
-inline void delta_projection_reference(const uint16_t* w, const float* x,
+inline void delta_projection_reference(NativeParam w, const float* x,
                                        float* y, int rows, int cols) {
-    for (int r=0;r<rows;++r)
-        y[r]=reference_dot(w+static_cast<size_t>(r)*cols,x,cols);
+    for(int r=0;r<rows;++r){
+        float v=0.f;
+        for(int c=0;c<cols;++c)v=std::fma(w[static_cast<size_t>(r)*cols+c],x[c],v);
+        y[r]=v;
+    }
 }
 // Channel-major weights [channels,4], history [3,channels] oldest first.
-inline void delta_conv_reference(const uint16_t* w, const float* x,
+inline void delta_conv_reference(NativeParam w, const float* x,
                                  float* history, float* y, int channels) {
     for (int c=0;c<channels;++c) {
         float a=0.f;
         for (int j=0;j<3;++j)
-            a=std::fma(bf16_to_float(w[4*c+j]),history[j*channels+c],a);
-        a=std::fma(bf16_to_float(w[4*c+3]),x[c],a);
+            a=std::fma(w[4*c+j],history[j*channels+c],a);
+        a=std::fma(w[4*c+3],x[c],a);
         y[c]=silu(a);
         history[c]=history[channels+c];
         history[channels+c]=history[2*channels+c];

@@ -21,7 +21,7 @@ __global__ void rope_kernel(RopeSpec s,const float* x,float* y){
     for(int i=threadIdx.x;i<s.dim;i+=blockDim.x)y[i]=rotate(s,x,i);
 }
 template<bool pooled> __global__ void prep_kernel(RopeSpec s,const float* q,
-       const uint16_t* raw,const uint16_t* w,float* out,uint16_t* key,int rows,float eps,float offset){
+       const uint16_t* raw,NativeParam w,float* out,uint16_t* key,int rows,float eps,float offset){
     extern __shared__ float x[];
     __shared__ float red[256];
     const int t=threadIdx.x;
@@ -40,7 +40,7 @@ template<bool pooled> __global__ void prep_kernel(RopeSpec s,const float* q,
         __syncthreads();
     }
     const float scale=rsqrtf(red[0]/s.dim+eps);
-    for(int i=t;i<s.dim;i+=256)x[i]=x[i]*scale*(offset+widen(w[i]));
+    for(int i=t;i<s.dim;i+=256)x[i]=x[i]*scale*(offset+w[i]);
     __syncthreads();
     for(int i=t;i<s.dim;i+=256){
         const float a=rotate(s,x,i);
@@ -56,17 +56,17 @@ void rope_apply(RopeSpec s,const float* x,float* y,cudaStream_t stream){
     s.validate();if(!x||!y||x==y)throw std::invalid_argument("invalid RoPE buffers");
     rope_kernel<<<1,256,0,stream>>>(s,x,y);check("native RoPE");
 }
-void index_query_prepare(RopeSpec s,const float* x,const uint16_t* w,float* y,
+void index_query_prepare(RopeSpec s,const float* x,NativeParam w,float* y,
                          float eps,float offset,cudaStream_t stream){
     validate_index_prep(s,eps,offset);
     if(!x||!w||!y||x==y)throw std::invalid_argument("invalid index query buffers");
     prep_kernel<false><<<1,256,s.dim*sizeof(float),stream>>>(s,x,nullptr,w,y,nullptr,0,eps,offset);
     check("index query preparation");
 }
-void index_key_prepare(RopeSpec s,const uint16_t* raw,const uint16_t* w,uint16_t* y,
+void index_key_prepare(RopeSpec s,const uint16_t* raw,NativeParam w,uint16_t* y,
                        int block_rows,float eps,float offset,cudaStream_t stream){
     validate_index_prep(s,eps,offset);
-    if(!raw||!w||!y||raw==y||w==y||block_rows<=0||block_rows>256||
+    if(!raw||!w||!y||raw==y||w.bf16==y||block_rows<=0||block_rows>256||
        s.position%block_rows||s.position+block_rows>1048576)
         throw std::invalid_argument("invalid pooled index key arguments");
     prep_kernel<true><<<1,256,s.dim*sizeof(float),stream>>>(s,nullptr,raw,w,nullptr,y,block_rows,eps,offset);

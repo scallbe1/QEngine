@@ -33,6 +33,7 @@ inline std::vector<uint64_t> engram_rows(uint64_t current,uint64_t previous,uint
 struct EngramShape {
     int hidden,branches,embedding,taps,dilation;
     float epsilon,norm_offset;
+    bool zero_dot_is_zero=false;
     int width() const{return hidden*branches;}
     int history_rows() const{return (taps-1)*dilation;}
     void validate() const{
@@ -43,7 +44,9 @@ struct EngramShape {
     }
 };
 struct EngramWeights {
-    const uint16_t *key,*value,*key_norm,*query_norm,*conv_norm,*conv;
+    const uint16_t *key,*value;
+    NativeParam key_norm,query_norm,conv_norm;
+    const uint16_t *conv;
 };
 struct EngramScratch {
     float *embedding,*key,*value,*gated,*normalized;
@@ -74,11 +77,11 @@ inline void engram_reference(EngramShape s,EngramWeights w,EngramScratch t,
         double dot=0;
         for(int j=0;j<s.hidden;++j){
             const int i=off+j;
-            dot+=t.key[i]*ik*(s.norm_offset+bf16_to_float(w.key_norm[i]))*
-                 residual[i]*iq*(s.norm_offset+bf16_to_float(w.query_norm[i]));
+            dot+=t.key[i]*ik*(s.norm_offset+w.key_norm[i])*
+                 residual[i]*iq*(s.norm_offset+w.query_norm[i]);
         }
         dot/=std::sqrt(static_cast<double>(s.hidden));
-        const float gate=delta_sigmoid(static_cast<float>(std::copysign(std::sqrt(std::max(std::fabs(dot),1e-6)),dot)));
+        const float gate=delta_sigmoid(s.zero_dot_is_zero&&dot==0.0?0.f:static_cast<float>(std::copysign(std::sqrt(std::max(std::fabs(dot),1e-6)),dot)));
         for(int j=0;j<s.hidden;++j)t.gated[off+j]=gate*t.value[j];
         index_norm_reference(t.gated+off,w.conv_norm+off,t.normalized+off,s.hidden,s.epsilon,s.norm_offset);
     }

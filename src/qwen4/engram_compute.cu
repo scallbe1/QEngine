@@ -27,17 +27,17 @@ __global__ void gating(EngramShape s,EngramWeights w,EngramScratch t,const float
     float dot=0;
     for(int j=tid;j<s.hidden;j+=threads){
         const int i=off+j;
-        dot+=t.key[i]*ik*(s.norm_offset+widen(w.key_norm[i]))*r[i]*iq*(s.norm_offset+widen(w.query_norm[i]));
+        dot+=t.key[i]*ik*(s.norm_offset+w.key_norm[i])*r[i]*iq*(s.norm_offset+w.query_norm[i]);
     }
     dot=reduce(dot,a)*rsqrtf(static_cast<float>(s.hidden));
-    const float gate=sigmoid(copysignf(sqrtf(fmaxf(fabsf(dot),1e-6f)),dot));
+    const float gate=sigmoid(s.zero_dot_is_zero&&dot==0.f?0.f:copysignf(sqrtf(fmaxf(fabsf(dot),1e-6f)),dot));
     float ss=0;
     for(int j=tid;j<s.hidden;j+=threads){
         const float x=gate*t.value[j];t.gated[off+j]=x;ss=fmaf(x,x,ss);
     }
     const float ic=rsqrtf(reduce(ss,a)/s.hidden+s.epsilon);
     for(int j=tid;j<s.hidden;j+=threads){
-        const int i=off+j;t.normalized[i]=t.gated[i]*ic*(s.norm_offset+widen(w.conv_norm[i]));
+        const int i=off+j;t.normalized[i]=t.gated[i]*ic*(s.norm_offset+w.conv_norm[i]);
     }
 }
 __global__ void convolution(EngramShape s,EngramWeights w,EngramScratch t,float* r,float* hist){

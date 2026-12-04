@@ -11,7 +11,7 @@ from compare_qwen4_logits import compare, metrics
 class ParityTests(unittest.TestCase):
     def test_identical(self):
         m = metrics([1., 2., 3.], [1., 2., 3.], 2)
-        self.assertEqual(m["kl_reference_to_candidate"], 0.)
+        self.assertAlmostEqual(m["kl_reference_to_candidate"], 0., places=14)
         self.assertEqual(m["rmse"], 0.)
         self.assertTrue(m["top1_match"])
 

@@ -200,3 +200,26 @@ CPU CI tests routing stability, ties, 256-expert top-8 selection, BF16
 dot products, shared gating and invalid logits. The optional CUDA test
 compares two routed experts plus a shared expert with a CPU reference on
 each visible GPU. Neither test certifies a full Qwen4 layer.
+
+## Full-precision host Engram table (P4)
+
+`EngramTable` is a read-only row-gather interface over the original BF16
+Safetensors mappings. It supports explicitly ordered, uneven two-dimensional
+shards and checks their dtype, shape and byte count through NativeWeights.
+Gather preserves every 16-bit value exactly, including signed zero, subnormal
+and NaN bit patterns. Requests are validated before any output is changed.
+No full table duplication, implicit quantization or GPU allocation is needed.
+The owning NativeWeights object must remain alive.
+
+This is a memory-mapped host lookup, not a guarantee of pinned or resident
+RAM; Linux can fault pages back from storage. Actual Qwen4 tensor names,
+physical table order, row width, hashing/token history, projection/gating,
+and transfer overlap must be verified against the pinned original checkpoint
+and reference implementation. No unverified hash is used. CPU regression
+covers shard boundaries, nonuniform lengths, duplicate indices, order,
+bit patterns, and invalid requests. No model forward pass is wired up.
+
+```bash
+g++ -std=c++17 -Wall -Wextra -Werror -pthread tests/qwen4_engram_table_unit.cpp src/qwen4/engram_table.cpp src/qwen4/native_weights.cpp src/safetensors.cpp -o /tmp/qwen4_engram_table_unit
+/tmp/qwen4_engram_table_unit
+```

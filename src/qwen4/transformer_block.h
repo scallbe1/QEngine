@@ -20,6 +20,7 @@ struct BlockWeights {
 struct BlockScratch {
     HcScratch hc;
     float *mixed,*injection,*output,*logits,*expert_mid,*expert_out;
+    int trace_layer=-1; // optional first-token activation diagnostics
 };
 struct DeltaBlockMixer {
     DeltaForwardShape shape;

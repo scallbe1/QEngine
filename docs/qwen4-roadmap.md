@@ -609,3 +609,7 @@ Builds typed GGUF layers, per-layer recurrent and FP16 KV/index states, one shar
 ## Multi-GPU trunk model executor and CLI (PR29)
 
 The model validates the native GGUF, queries actual free VRAM on selected devices, plans and allocates contiguous stages, and runs tokens through all 40 trunk layers with host-staged FP32 residual handoffs. Tracks Engram token history across stages and poisons the sequence on any partial failure. `qwen4_gguf_decode` consumes explicit token IDs and can dump full FP32 logits per prompt token for comparison. Greedy generation is experimental. No automatic CPU or quantized fallback, MTP, multimodal inputs, tokenizer integration, batched prefill, API integration, or GPU validation. Start with a small context before 1M.
+
+## Independent numerical parity harness (PR30)
+
+See [SeanGPT bring-up and parity validation](qwen4-seangpt-validation.md). A separate llama.cpp C API reference captures full FP32 logits on identical token IDs; the Python comparator reports directional KL, RMSE, centered cosine and top-k agreement. CPU tests validate metrics and trace rejection. Actual reference C++ compilation, CUDA build, real logits parity and 1M execution remain unverified.

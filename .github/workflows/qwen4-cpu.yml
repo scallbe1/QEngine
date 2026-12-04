@@ -16,3 +16,4 @@ jobs:
       - run: python tests/test_qwen4_profile.py
       - run: python tests/test_qwen4_checkpoint_audit.py
       - run: g++ -std=c++17 -Wall -Wextra -Werror tests/qwen4_architecture_unit.cpp -o /tmp/qwen4_architecture_unit && /tmp/qwen4_architecture_unit
+      - run: g++ -std=c++17 -Wall -Wextra -Werror -pthread tests/qwen4_native_weights_unit.cpp src/qwen4/native_weights.cpp src/safetensors.cpp -o /tmp/qwen4_native_weights_unit && /tmp/qwen4_native_weights_unit

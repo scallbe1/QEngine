@@ -78,3 +78,13 @@ g++ -std=c++17 -Wall -Wextra -Werror tests/qwen4_architecture_unit.cpp -o /tmp/q
 ## SeanGPT baseline (operator report, 2026-12-04)
 
 llama.cpp Qwen4-35B-A3B, UD-Q8_K_XL transformer weights, BF16 configured Engram embeddings, FP16 KV/MTP cache, native context configured 1048576, xhigh reasoning, batch 6144, microbatch 768, MTP microbatch 512, one draft token, no CPU expert offload configured. Peak decode 115.99 tokens/s and prefill 3588 tokens/s. These are initial peaks, not verified full-depth 1M throughput. Keep original BF16 weights as the primary target and compare controlled workloads with recorded memory use, context depth and build revisions.
+
+## Native checkpoint mapping (P2, host-side)
+
+`src/qwen4/native_weights.{h,cpp}` exposes original tensor bytes through read-only Safetensors mappings and indexed shard lookup. Its typed accessors check requested dtype, shape, and byte count; range copies preserve BF16 bit patterns. Explicit quantization metadata is rejected. F32 and other supported source dtypes can be requested without conversion. Unrelated files are not scanned in indexed checkpoints. The existing upstream header parser is reused, and the P1 audit remains necessary for full structural inventory. This is not a model-specific complete tensor binding, pinned memory manager, CUDA upload path, or executable model yet. Those follow after inspecting the real checkpoint.
+
+CPU regression:
+```bash
+g++ -std=c++17 -Wall -Wextra -Werror -pthread tests/qwen4_native_weights_unit.cpp src/qwen4/native_weights.cpp src/safetensors.cpp -o /tmp/qwen4_native_weights_unit
+/tmp/qwen4_native_weights_unit
+```

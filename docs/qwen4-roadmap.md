@@ -383,3 +383,31 @@ cmake --build build-qwen4 --target qwen4_cuda_rope_smoke
 ./build-qwen4/qwen4_cuda_rope_smoke
 ```
 CPU CI does not certify CUDA execution.
+
+## Explicit native 16-bit KV cache (P6)
+
+The experimental cache owns contiguous per-layer K and V arrays on a
+specified GPU, with exact raw-byte accounting and explicit FP16/BF16 format.
+All allocations are checked against a caller-provided budget before
+allocation; partial allocation failures release prior allocations. Host
+or same-device append preserves supplied 16-bit values, requires the exact
+next position and format, and exposes a row only after both copies succeed.
+A failed append may leave inaccessible bytes in the next row. Logical
+truncate validates every layer first and does not restore other recurrent
+or index state. Caller synchronizes preceding asynchronous work.
+
+The optional CUDA smoke exercises both formats, host/device append,
+attention over committed rows, and rollback/reappend. CPU mock tests check
+budgeting, rollback, failure injection and 20 GiB raw payload for ten
+candidate sparse layers at 1M capacity. No million-token GPU allocation
+is tested. This cache is contiguous and synchronous, not paged or tuned;
+no FP8, automatic format conversion, MTP state rollback, pooled index
+cache or multi-device coordination is implemented. Runtime memory reserves
+remain separate. No implicit context truncation or weight quantization.
+
+```bash
+cmake -B build-qwen4 -G Ninja -DQE_BUILD_QWEN4_DEV=ON -DCMAKE_CUDA_ARCHITECTURES=86
+cmake --build build-qwen4 --target qwen4_cuda_kv_smoke
+./build-qwen4/qwen4_cuda_kv_smoke
+```
+CPU CI does not certify CUDA compilation or execution.

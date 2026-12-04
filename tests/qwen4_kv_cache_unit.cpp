@@ -48,6 +48,8 @@ int main(){
         c.append_host(0,1,Kv16::bf16,k,v,2);
         reject([&]{c.truncate_all(2);});
         assert(c.view(0).committed_rows==2&&c.view(1).committed_rows==1);
+        c.truncate_layer(0,1);
+        assert(c.view(0).committed_rows==1&&c.view(1).committed_rows==1);
         c.truncate_all(1);
         c.append_host(0,1,Kv16::bf16,v,k,2);
         assert(std::memcmp(c.view(0).keys+2,v,sizeof(v))==0);

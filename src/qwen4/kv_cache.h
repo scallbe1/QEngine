@@ -28,7 +28,9 @@ public:
     KvCache(const KvCache&)=delete;
     KvCache& operator=(const KvCache&)=delete;
     size_t allocated_bytes() const {return spec_.total_bytes();}
+    int device() const {return device_;}
     KvLayerView view(int layer) const;
+    void truncate_layer(int layer,int length);
     void append_host(int layer,int position,Kv16 format,const uint16_t* k,const uint16_t* v,
                      size_t elements);
     void append_device(int layer,int position,Kv16 format,const uint16_t* k,const uint16_t* v,

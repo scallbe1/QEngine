@@ -106,3 +106,5 @@ the installed llama.cpp build). The exact callback ABI must be confirmed on
 the installed revision; CI does not compile against the external llama.cpp.
 Compare with `python3 tools/compare_qwen4_activations.py REF_DIR QE_DIR`.
 The first relative L2 error above 1% is a diagnostic, not a parity gate.
+
+The reference callback accepts exact original graph labels only. Scheduler-decorated aliases (e.g. `hc_mixed-0 (view)`) are skipped rather than written under misleading duplicate names. If a trace run aborts, use a new output directory and filename; existing files are never overwritten.

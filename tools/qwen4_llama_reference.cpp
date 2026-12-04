@@ -27,11 +27,9 @@ struct Trace {
 };
 bool trace_eval(ggml_tensor* tensor,bool ask,void* opaque){
     auto& t=*static_cast<Trace*>(opaque);
-    if(!t.directory||!t.active)return false;
+    if(!t.directory||!t.active)return !ask;
     const std::string name=tensor->name;
-    bool selected=name=="hc_init"||name=="result_norm";
-    for(const char* prefix:{"hc_mixed-","linear_attn_out-","attn_output-","ffn_out-","l_last-"})
-        selected=selected||name.rfind(prefix,0)==0;
+    const bool selected=qwen4::reference_trace_name(name);
     if(!selected||tensor->type!=GGML_TYPE_F32||!ggml_is_contiguous(tensor))return ask?false:true;
     if(ask)return true;
     try{

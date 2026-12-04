@@ -44,3 +44,4 @@ jobs:
       - run: g++ -std=c++17 -Wall -Wextra -Werror tests/qwen4_pipeline_execution_unit.cpp -o /tmp/qwen4_pipeline_execution_unit && /tmp/qwen4_pipeline_execution_unit
       - run: python tests/test_qwen4_logits_parity.py
       - run: python tests/test_qwen4_activation_parity.py
+      - run: g++ -std=c++17 -Wall -Wextra -Werror tests/qwen4_trace_name_unit.cpp -o /tmp/qwen4_trace_name_unit && /tmp/qwen4_trace_name_unit

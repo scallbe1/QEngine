@@ -32,3 +32,4 @@ jobs:
       - run: g++ -std=c++17 -Wall -Wextra -Werror tests/qwen4_sparse_forward_unit.cpp -o /tmp/qwen4_sparse_forward_unit && /tmp/qwen4_sparse_forward_unit
       - run: g++ -std=c++17 -Wall -Wextra -Werror tests/qwen4_hc_unit.cpp -o /tmp/qwen4_hc_unit && /tmp/qwen4_hc_unit
       - run: g++ -std=c++17 -Wall -Wextra -Werror tests/qwen4_block_schedule_unit.cpp -o /tmp/qwen4_block_schedule_unit && /tmp/qwen4_block_schedule_unit
+      - run: g++ -std=c++17 -Wall -Wextra -Werror tests/qwen4_engram_compute_unit.cpp -o /tmp/qwen4_engram_compute_unit && /tmp/qwen4_engram_compute_unit

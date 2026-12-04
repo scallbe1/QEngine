@@ -485,3 +485,29 @@ cmake --build build-qwen4 --target qwen4_cuda_block_smoke
 ```
 Engram computational integration, actual checkpoint tensor bindings,
 embedding/head, cross-device orchestration and CUDA validation remain open.
+
+## Engram computation and optional block injection (P4)
+
+Candidate upstream n-gram hash uses explicit per-head ranges, wraparound
+64-bit multiplication, signed modulo and EOS boundary handling. Exact
+released-model hash constants, table shard ordering, token history and
+layer placement must be supplied and verified; no defaults asserted.
+Host gather preserves original BF16 row bits. CUDA widens embeddings for
+BF16 key/value projections, per-branch RMS-normalized signed-square-root
+similarity gating, dilated causal convolution and residual injection.
+Caller-owned FP32 history is committed immediately. Optional block hook
+runs before the first hyper-connection read under the poisoned-state guard.
+Caller supplies row IDs and the specific layer; no automatic placement.
+
+CPU analytic tests cover hash overflow/EOS/ranges and dilated history.
+Optional CUDA smoke compares residual/history across a synthetic sequence.
+The host gather/block hook is not independently exercised by CUDA smoke;
+actual checkpoint, model parity, CUDA build and GPU execution remain open.
+Synchronous staging is correctness-first; pinned double-buffered gathering
+and speculative history restoration remain future work.
+
+```bash
+cmake -B build-qwen4 -G Ninja -DQE_BUILD_QWEN4_DEV=ON -DCMAKE_CUDA_ARCHITECTURES=86
+cmake --build build-qwen4 --target qwen4_cuda_engram_smoke
+./build-qwen4/qwen4_cuda_engram_smoke
+```

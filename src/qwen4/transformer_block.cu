@@ -44,10 +44,16 @@ void moe_forward(HcShape s,const BlockWeights& w,BlockScratch t,cudaStream_t str
 }
 template<typename Mixer>
 void execute(HcShape s,const BlockWeights& w,BlockScratch t,BlockProgress& progress,
-             int position,float* residual,cudaStream_t stream,Mixer mixer){
+             int position,float* residual,cudaStream_t stream,const BlockEngram* engram,Mixer mixer){
     validate(s,w,t,residual);
+    if(engram&&(!engram->table||engram->shape.hidden!=s.hidden||engram->shape.branches!=s.branches))
+        throw std::invalid_argument("Engram block shape mismatch");
     run_block_schedule(progress,position,
-        [&](int phase){hc_read(s,phase?w.moe_hc:w.mixer_hc,t.hc,residual,t.mixed,t.injection,stream);},
+        [&](int phase){
+            if(phase==0&&engram)engram_gather_apply(*engram->table,engram->ids,engram->shape,
+                engram->weights,engram->scratch,engram->embedding,residual,engram->history,stream);
+            hc_read(s,phase?w.moe_hc:w.mixer_hc,t.hc,residual,t.mixed,t.injection,stream);
+        },
         mixer,
         [&]{hc_write(s,residual,t.injection,t.output,stream);},
         [&]{moe_forward(s,w,t,stream);},
@@ -61,18 +67,18 @@ void execute(HcShape s,const BlockWeights& w,BlockScratch t,BlockProgress& progr
 }
 void transformer_block(HcShape s,const BlockWeights& w,BlockScratch t,
                        DeltaBlockMixer m,BlockProgress& progress,int position,
-                       float* residual,cudaStream_t stream){
+                       float* residual,cudaStream_t stream,const BlockEngram* engram){
     if(m.shape.hidden!=s.hidden)throw std::invalid_argument("DeltaNet block width mismatch");
-    execute(s,w,t,progress,position,residual,stream,[&]{
+    execute(s,w,t,progress,position,residual,stream,engram,[&]{
         delta_forward(m.shape,m.weights,m.scratch,t.mixed,m.history,m.state,t.output,m.epsilon,stream);
     });
 }
 void transformer_block(HcShape s,const BlockWeights& w,BlockScratch t,
                        SparseBlockMixer m,BlockProgress& progress,int position,
-                       float* residual,cudaStream_t stream){
+                       float* residual,cudaStream_t stream,const BlockEngram* engram){
     if(m.shape.hidden!=s.hidden||!m.cache||m.cache->view(m.layer).committed_rows!=position)
         throw std::invalid_argument("sparse block width or position mismatch");
-    execute(s,w,t,progress,position,residual,stream,[&]{
+    execute(s,w,t,progress,position,residual,stream,engram,[&]{
         sparse_forward(m.shape,m.weights,m.scratch,m.index,*m.cache,m.layer,t.mixed,t.output,stream);
     });
 }

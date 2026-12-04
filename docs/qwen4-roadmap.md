@@ -148,3 +148,28 @@ covers assigned tensor payloads, not the OS or runtime. GPU position is not
 a CUDA ordinal mapping. No automatic expert offload, no quantization, no
 context truncation. Real checkpoint inventory and explicit name mapping are
 still required before binding the plan to native GPU arenas.
+
+## Native BF16 expert computation (P2)
+
+The independent experimental CUDA expert primitive reads original BF16
+gate, up, and down weights directly and computes
+`down(SiLU(gate(x)) * up(x))` with FP32 input, intermediate, and accumulation.
+It uses a correctness-first parallel row reduction, not a tuned Tensor Core
+kernel. The caller supplies device buffers and a CUDA stream. No weight
+quantization, allocations or hidden synchronization occur in the primitive.
+
+The CPU oracle and optional CUDA smoke compare single-token expert output
+for odd dimensions and the published Qwen4 2048/512 dimensions on each visible
+GPU. This is not a routed MoE layer: checkpoint tensor order, shared expert,
+router semantics, batched prefill, residual connections and model-specific
+activation rounding are still unverified. The actual reference implementation
+must establish numerical tolerances before full inference.
+
+```bash
+cmake -B build-qwen4 -G Ninja -DQE_BUILD_QWEN4_DEV=ON -DCMAKE_CUDA_ARCHITECTURES=86
+cmake --build build-qwen4 --target qwen4_cuda_expert_smoke
+./build-qwen4/qwen4_cuda_expert_smoke
+```
+
+CPU CI tests only the host oracle. CUDA compilation and execution need
+separate validation on the target GPU.

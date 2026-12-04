@@ -20,3 +20,4 @@ jobs:
       - run: g++ -std=c++17 -Wall -Wextra -Werror -pthread tests/qwen4_device_weights_unit.cpp src/qwen4/device_weights.cpp src/qwen4/native_weights.cpp src/safetensors.cpp -o /tmp/qwen4_device_weights_unit && /tmp/qwen4_device_weights_unit
       - run: python tests/test_qwen4_pipeline_plan.py
       - run: g++ -std=c++17 -Wall -Wextra -Werror tests/qwen4_bf16_expert_unit.cpp -o /tmp/qwen4_bf16_expert_unit && /tmp/qwen4_bf16_expert_unit
+      - run: g++ -std=c++17 -Wall -Wextra -Werror tests/qwen4_moe_routing_unit.cpp -o /tmp/qwen4_moe_routing_unit && /tmp/qwen4_moe_routing_unit

@@ -24,3 +24,4 @@ jobs:
       - run: g++ -std=c++17 -Wall -Wextra -Werror -pthread tests/qwen4_engram_table_unit.cpp src/qwen4/engram_table.cpp src/qwen4/native_weights.cpp src/safetensors.cpp -o /tmp/qwen4_engram_table_unit && /tmp/qwen4_engram_table_unit
       - run: g++ -std=c++17 -Wall -Wextra -Werror tests/qwen4_delta_step_unit.cpp -o /tmp/qwen4_delta_step_unit && /tmp/qwen4_delta_step_unit
       - run: g++ -std=c++17 -Wall -Wextra -Werror tests/qwen4_delta_components_unit.cpp -o /tmp/qwen4_delta_components_unit && /tmp/qwen4_delta_components_unit
+      - run: g++ -std=c++17 -Wall -Wextra -Werror tests/qwen4_delta_forward_unit.cpp -o /tmp/qwen4_delta_forward_unit && /tmp/qwen4_delta_forward_unit

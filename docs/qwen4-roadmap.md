@@ -275,3 +275,28 @@ cmake --build build-qwen4 --target qwen4_cuda_delta_components_smoke
 ```
 
 CPU CI does not compile CUDA or execute GPU tests.
+
+## Integrated DeltaNet single-token mixer (P2/P5)
+
+The experimental forward wrapper connects BF16 QKV/a/b/z projections,
+causal convolution, Q/K normalization, decay and beta, recurrent state,
+gated RMS normalization and BF16 output projection. Caller-owned device
+buffers and a stream are required. State and convolution history are
+committed immediately. The CPU composition and analytical scalar regression
+provide a reference, with optional multi-token GPU comparison at candidate
+Qwen4 dimensions. No implicit quantization or internal allocations.
+
+This is a candidate mixer, not a complete transformer block or verified
+Qwen4 inference. It assumes contiguous Q/K/V ordering, separate a/b/z
+matrices, shared per-head RMS weights and sigmoid gate; FP32 normalized
+activations intentionally differ from upstream BF16 rounding. Confirm
+these choices against the pinned checkpoint/reference before binding.
+Input normalization, hyper-connections, MoE integration, chunked prefill
+and speculative rollback are not included.
+
+```bash
+cmake -B build-qwen4 -G Ninja -DQE_BUILD_QWEN4_DEV=ON -DCMAKE_CUDA_ARCHITECTURES=86
+cmake --build build-qwen4 --target qwen4_cuda_delta_forward_smoke
+./build-qwen4/qwen4_cuda_delta_forward_smoke
+```
+CPU CI cannot certify CUDA compilation or execution.
